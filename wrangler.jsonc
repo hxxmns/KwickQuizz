@@ -1,0 +1,9 @@
+{
+  "name": "quizverse",
+  "main": "worker.js",
+  "compatibility_date": "2026-01-01",
+  "assets": { "directory": "./public" },
+  "d1_databases": [
+    { "binding": "DB", "database_name": "quizverse", "database_id": "d3988baa-59b6-4474-88bf-d1b9d360fdac" }
+  ]
+}
