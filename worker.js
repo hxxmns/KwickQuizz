@@ -89,7 +89,7 @@ const tally = (r, b) => {
   });
   return {
     name: str(b.name, 20),
-    avatar: str(b.avatar, 8),
+    avatar: str(b.avatar, 24),
     points,
     correct,
     answered: answers.length,
@@ -217,7 +217,7 @@ async function handle(req, db) {
     });
     const at = {
       name: n,
-      avatar: str(b.avatar, 8),
+      avatar: str(b.avatar, 24),
       points,
       correct,
       total: r.questions.length,

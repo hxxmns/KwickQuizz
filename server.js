@@ -110,7 +110,7 @@ const tally = (r, b) => {
   });
   return {
     name: str(b.name, 20),
-    avatar: str(b.avatar, 8),
+    avatar: str(b.avatar, 24),
     points,
     correct,
     answered: answers.length,
@@ -205,7 +205,7 @@ app.post('/api/rooms/:id/submit', (req, res) => {
   });
   const at = {
     name: n,
-    avatar: str(avatar, 8),
+    avatar: str(avatar, 24),
     points,
     correct,
     total: r.questions.length,
@@ -238,5 +238,5 @@ app.get('/api/rooms/:id/leaderboard', (req, res) => {
 });
 
 app.listen(process.env.PORT || 3000, () =>
-  console.log('QuizVerse running on port ' + (process.env.PORT || 3000)),
+  console.log('KwickQuizz running on port ' + (process.env.PORT || 3000)),
 );

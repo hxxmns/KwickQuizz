@@ -1,5 +1,5 @@
 {
-  "name": "quizverse",
+  "name": "kwickquizz",
   "version": "1.0.0",
   "description": "Self-paced quiz rooms with leaderboards",
   "main": "server.js",
