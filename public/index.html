@@ -1,13 +1,14 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en" data-theme="dark">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>QuizVerse</title>
-<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>⚡</text></svg>">
-<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@600;800&family=Space+Grotesk:wght@400;500;700&display=swap" rel="stylesheet">
-<style>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>QuizVerse</title>
+    <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'><path d='M13 2 4 14h7l-1 8 9-12h-7z' fill='%23a64dff'/></svg>">
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@600;800&family=Space+Grotesk:wght@400;500;700&display=swap" rel="stylesheet">
+    <style>
 :root[data-theme=dark]{--bg:#000;--card:rgba(16,16,22,.72);--tx:#f2f4ff;--mut:#9a9fb8;--a:#00e5ff;--b:#a64dff;--c:#ff3d9a;--line:rgba(255,255,255,.14);--in:rgba(0,0,0,.65)}
 :root[data-theme=light]{--bg:#eef2ff;--card:rgba(255,255,255,.78);--tx:#141a3a;--mut:#5a6590;--a:#0086cc;--b:#7b2ff7;--c:#e0237f;--line:rgba(60,80,160,.2);--in:rgba(255,255,255,.9)}
 *{box-sizing:border-box}
@@ -112,170 +113,595 @@ details.qc.miss{border-color:var(--c);box-shadow:0 0 0 2px color-mix(in srgb,var
 ::-webkit-scrollbar-corner{background:transparent}
 @supports not selector(::-webkit-scrollbar){*{scrollbar-width:thin;scrollbar-color:var(--b) var(--in)}}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+
+.ic{width:1.2em;height:1.2em;vertical-align:-.22em;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.feat .ic{width:34px;height:34px;stroke:var(--a)}
+.badge{display:inline-grid;place-items:center;width:36px;height:36px;border-radius:12px;color:#fff}.badge .ic{width:22px;height:22px}
+.avs button .badge{width:100%;height:100%}.avs button{padding:5px}
+.medal{width:30px;height:30px;stroke:#ffd23d}.m1{stroke:#c3cde0}.m2{stroke:#e0904a}
+.dot{display:inline-block;width:8px;height:8px;border-radius:50%;background:#38ff7a;box-shadow:0 0 10px #38ff7a;margin-right:6px}
 </style>
-</head>
-<body>
-<div class="blob b1"></div><div class="blob b2"></div><canvas id="fx"></canvas>
-<header>
-  <a class="logo" href="#/">Quiz<i>Verse</i></a>
-  <nav id="nav"><a href="#/" data-r="">Home</a><a href="#/create" data-r="create">Create</a><a href="#/join" data-r="join">Join</a><a href="#/mine" data-r="mine">My rooms</a></nav>
-  <button class="ib" id="snd" title="Sound">🔊</button><button class="ib" id="thm" title="Light / dark">🌙</button><button class="ib" id="prof"></button>
-</header>
-<main id="v"></main><div id="toast"></div>
+  </head>
+  <body>
+<div class="blob b1"></div><div class="blob b2"></div>
+    <canvas id="fx"></canvas>
+    <header>
+      <a class="logo" href="#/">Quiz<i>Verse</i></a>
+      <nav id="nav">
+        <a href="#/" data-r="">Home</a><a href="#/create" data-r="create">Create</a
+        ><a href="#/join" data-r="join">Join</a><a href="#/mine" data-r="mine">My rooms</a>
+      </nav>
+      <button class="ib" id="snd" title="Turn sound on or off"></button
+      ><button class="ib" id="thm" title="Switch light or dark mode"></button
+      ><button class="ib" id="prof"></button>
+    </header>
+    <main id="v"></main>
+    <div id="toast"></div>
 
-<script>
-const $=(s,e=document)=>e.querySelector(s),$$=(s,e=document)=>[...e.querySelectorAll(s)];
-const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const api=async(u,body)=>{const r=await fetch('/api'+u,body?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}:undefined);const j=await r.json().catch(()=>({}));if(!r.ok)throw Error(j.error||'Something went wrong');return j};
-const AV=['🤖','👽','🦊','🐙','🦄','🐲','🚀','👾','🧠','⚡','🔮','🐼'];
-let S={};try{S=JSON.parse(localStorage.qv||'{}')}catch{}S.mine=S.mine||[];
-const sv=()=>localStorage.qv=JSON.stringify(S);
-const v=$('#v');
-const toast=(m,ms=2600)=>{const t=$('#toast');t.textContent=m;t.classList.add('on');clearTimeout(t.h);t.h=setTimeout(()=>t.classList.remove('on'),ms)};
-const remember=r=>{S.mine=[{id:r.id,title:r.title},...S.mine.filter(x=>x.id!==r.id)].slice(0,30);sv()};
-
-/* ---------- sound (WebAudio synth, no files) ---------- */
-let ac;const tone=(f,d=.12,t='sine',vol=.15,at=0)=>{if(S.mute)return;try{ac=ac||new AudioContext();const o=ac.createOscillator(),g=ac.createGain(),n=ac.currentTime+at;o.type=t;o.frequency.value=f;g.gain.setValueAtTime(vol,n);g.gain.exponentialRampToValueAtTime(.001,n+d);o.connect(g);g.connect(ac.destination);o.start(n);o.stop(n+d)}catch{}};
-const sfx={click:()=>tone(660,.06,'triangle',.1),ok:()=>[523,659,784].forEach((f,i)=>tone(f,.2,'sine',.18,i*.09)),no:()=>{tone(180,.3,'sawtooth',.1);tone(130,.3,'sawtooth',.1,.12)},tick:()=>tone(900,.04,'square',.04),win:()=>[523,659,784,1047,1319].forEach((f,i)=>tone(f,.28,'triangle',.18,i*.1))};
-document.addEventListener('click',e=>{if(e.target.closest('button,a.btn,nav a')&&!e.target.closest('.opt'))sfx.click()});
-
-/* ---------- theme / chrome ---------- */
-const chrome=()=>{document.documentElement.dataset.theme=S.theme||(matchMedia('(prefers-color-scheme:light)').matches?'light':'dark');$('#thm').textContent=document.documentElement.dataset.theme==='dark'?'🌙':'☀️';$('#snd').textContent=S.mute?'🔇':'🔊';$('#prof').innerHTML=S.name?`<span>${S.avatar}</span><b>${esc(S.name)}</b>`:'👤 Profile'};
-$('#thm').onclick=()=>{S.theme=document.documentElement.dataset.theme==='dark'?'light':'dark';sv();chrome()};
-$('#snd').onclick=()=>{S.mute=!S.mute;sv();chrome();sfx.click()};
-$('#prof').onclick=()=>profile();
-function profile(cb){
-  const m=document.createElement('div');m.className='modal';let av=S.avatar||AV[0];
-  m.innerHTML=`<div class="card"><h2>Your player profile</h2><label class="f">Nickname<input id="pn" maxlength="20" value="${esc(S.name||'')}" placeholder="e.g. NovaKid"></label><div class="mut">Pick an avatar</div><div class="avs">${AV.map(a=>`<button type="button" class="${a===av?'sel':''}">${a}</button>`).join('')}</div><div class="row"><button class="btn" id="ps">Save profile</button><button class="btn ghost" id="pc">Cancel</button></div></div>`;
-  document.body.appendChild(m);$('#pn',m).focus();
-  $$('.avs button',m).forEach(b=>b.onclick=()=>{$$('.avs button',m).forEach(x=>x.classList.remove('sel'));b.classList.add('sel');av=b.textContent;sfx.ok()});
-  $('#pc',m).onclick=()=>m.remove();
-  $('#ps',m).onclick=()=>{const n=$('#pn',m).value.trim();if(!n)return toast('Enter a nickname first');S.name=n;S.avatar=av;sv();chrome();m.remove();cb&&cb()};
-}
-
-/* ---------- confirmation dialog ---------- */
-const ask=(title,msg,yes)=>new Promise(done=>{
-  const m=document.createElement('div'),last=document.activeElement;m.className='modal';
-  m.innerHTML=`<div class="card" role="alertdialog" aria-modal="true" aria-labelledby="qt" aria-describedby="qm" style="text-align:center"><div style="font-size:2.6rem">⚠️</div><h2 id="qt">${esc(title)}</h2><p class="mut" id="qm">${esc(msg)}</p><div class="row" style="justify-content:center"><button type="button" class="btn ghost" data-a="0">Cancel</button><button type="button" class="btn" data-a="1">${esc(yes)}</button></div></div>`;
-  document.body.appendChild(m);const b=$$('button',m);b[0].focus();
-  const close=v=>{m.remove();last&&last.focus&&last.focus();done(v)};
-  m.onclick=e=>{const x=e.target.closest('button');if(x)close(x.dataset.a==='1');else if(e.target===m)close(false)};
-  m.onkeydown=e=>{if(e.key==='Escape')close(false);if(e.key==='Tab'){e.preventDefault();b[document.activeElement===b[0]?1:0].focus()}};
-});
-
-/* ---------- confetti ---------- */
-function confetti(){const c=$('#fx'),x=c.getContext('2d');c.width=innerWidth;c.height=innerHeight;const cols=['#00e5ff','#a64dff','#ff3d9a','#ffd23d','#38ff7a'];const p=Array.from({length:150},()=>({x:innerWidth/2,y:innerHeight*.4,vx:(Math.random()-.5)*18,vy:Math.random()*-16-4,s:Math.random()*8+4,c:cols[Math.random()*5|0],r:Math.random()*6}));let f=0;(function d(){x.clearRect(0,0,c.width,c.height);p.forEach(q=>{q.vy+=.45;q.x+=q.vx;q.y+=q.vy;q.r+=.2;x.save();x.translate(q.x,q.y);x.rotate(q.r);x.fillStyle=q.c;x.fillRect(-q.s/2,-q.s/2,q.s,q.s*.6);x.restore()});if(++f<150)requestAnimationFrame(d);else x.clearRect(0,0,c.width,c.height)})()}
-const countUp=(el,to)=>{const t0=performance.now();(function s(n){const k=Math.min(1,(n-t0)/1200);el.textContent=Math.round(to*(1-Math.pow(1-k,3)));if(k<1)requestAnimationFrame(s)})(t0)};
-
-/* ---------- views ---------- */
-const joinForm=()=>`<form class="join" id="jf"><input id="jc" maxlength="6" placeholder="CODE" autocomplete="off"><button class="btn">Join</button></form>`;
-const bindJoin=()=>{const f=$('#jf');f&&(f.onsubmit=e=>{e.preventDefault();const c=$('#jc').value.trim().toUpperCase();if(c)location.hash='#/r/'+c})};
-function home(){
-  v.innerHTML=`<section class="hero"><h1>Build a quiz.<br><span class="grad">Share the link.</span></h1><p class="mut">Create a room, send the link, and anyone can play whenever they want. Every run earns points and climbs the room leaderboard.</p><a class="btn" href="#/create">＋ Create a room</a>${joinForm()}
-  <div class="feat"><div class="card"><span class="e">⏱️</span><b>Play anytime</b><span class="mut">No live host. Retake the quiz as many times as you like.</span></div><div class="card"><span class="e">⚡</span><b>Points + quiz score</b><span class="mut">Faster correct answers earn more points, alongside your percentage score.</span></div><div class="card"><span class="e">🏆</span><b>Room leaderboard</b><span class="mut">Every room link shows its own ranking of best runs.</span></div></div></section>`;bindJoin()}
-function join(){v.innerHTML=`<div class="card" style="text-align:center"><h2>Join a room</h2><p class="mut">Enter the 6-character code from your host.</p>${joinForm()}</div>`;bindJoin();$('#jc').focus()}
-function mine(){v.innerHTML=`<h2>My rooms</h2>${S.mine.length?S.mine.map(r=>`<a class="card" style="display:flex;justify-content:space-between;color:inherit;text-decoration:none" href="#/r/${r.id}"><b>${esc(r.title)}</b><span class="code" style="font-size:1rem">${r.id}</span></a>`).join(''):`<div class="card mut">No rooms yet. Rooms you create or visit show up here.</div><a class="btn" href="#/create">＋ Create a room</a>`}`}
-
-/* ---------- PDF import (runs in the browser with pdf.js) ---------- */
-const PDFJS='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/';
-const loadPdf=()=>window.pdfjsLib?Promise.resolve():new Promise((ok,no)=>{const e=document.createElement('script');e.src=PDFJS+'pdf.min.js';e.onload=()=>{pdfjsLib.GlobalWorkerOptions.workerSrc=PDFJS+'pdf.worker.min.js';ok()};e.onerror=()=>no(Error('Could not load the PDF reader. Check your internet connection.'));document.head.appendChild(e)});
-async function pdfLines(file){
-  const pdf=await pdfjsLib.getDocument({data:await file.arrayBuffer()}).promise,out=[];let keyMode=false;
-  const foot=t=>/\bpage\s+\d+\s+of\s+\d+\s*$/i.test(t);
-  for(let p=1;p<=pdf.numPages;p++){
-    const tc=await(await pdf.getPage(p)).getTextContent(),rows={},segs=[];
-    tc.items.forEach(it=>{if(it.str==='')return;const k=Math.round(it.transform[5]/3);(rows[k]=rows[k]||[]).push(it)});
-    Object.keys(rows).sort((a,b)=>b-a).forEach(k=>{
-      const parts=[];let cur=null;
-      rows[k].sort((a,b)=>a.transform[4]-b.transform[4]).forEach(it=>{const x=it.transform[4];
-        if(cur&&x-cur.end>15){parts.push(cur);cur=null}
-        if(!cur)cur={x,k:+k,t:'',end:x};
-        if(cur.t&&x-cur.end>1.5&&!/\s$/.test(cur.t)&&!/^\s/.test(it.str))cur.t+=' ';
-        cur.t+=it.str;cur.end=x+it.width});
-      if(cur)parts.push(cur);parts.forEach(q=>q.t=q.t.replace(/\s+/g,' ').trim());
-      const text=parts.map(q=>q.t).join(' ').trim();
-      if(!keyMode){if(text&&!foot(text))out.push(text);if(/^answer\s*key\b/i.test(text))keyMode=true}
-      else parts.forEach(q=>{if(q.t&&!foot(q.t))segs.push(q)});
-    });
-    if(segs.length){ // answer key: read multi-column layouts column by column
-      const xs=[...new Set(segs.map(q=>Math.round(q.x)))].sort((a,b)=>a-b),cols=[];
-      xs.forEach(x=>{const c=cols[cols.length-1];if(!c||x-c>=18)cols.push(x)});
-      const col=q=>{let c=0;cols.forEach((x,i)=>{if(q.x>=x-1)c=i});return c};
-      cols.forEach((_,i)=>segs.filter(q=>col(q)===i).sort((a,b)=>b.k-a.k).forEach(q=>out.push(q.t)));
-    }
-  }
-  return out.filter(Boolean);
-}
-function parseQs(lines){
-  const qs=[],key={};let q=null,ctx='',inKey=false;
-  let lastK=0;const L=c=>c.toUpperCase().charCodeAt(0)-65,add=(a,b)=>/-$/.test(a)&&/^[a-z]/.test(b)?a+b:a+' '+b;
-  const split=t=>t.split(/\s*[|;]\s*/).flatMap(x=>{x=x.trim();const m=x.match(/^(.*?)\s*\(\s*(?:or|also|aka)?\s*([^)]*)\)\s*$/i);return m&&m[1]?[m[1],...m[2].split(/\s*(?:\/|,|\bor\b)\s*/)]:[x]}).map(x=>x.trim()).filter(Boolean);
-  const SEC=/^(?:(?:part|test|section|quiz|set)\s*[\dIVXivx]+\s*[\.\):\-]?\s*|[IVX]+\s*[\.\)]\s*)?(multiple\s*choice|modified\s*(?:true|t)\s*(?:or|\/)\s*(?:false|f)|true\s*(?:or|\/)\s*false|identification|fill[\s-]*in[\s-]*the[\s-]*blanks?|enumeration)\b/i;
-  for(let l of lines){
-    l=l.trim();if(/^(?:page\s*)?\d+(?:\s*(?:of|\/)\s*\d+)?$/i.test(l)||/\bpage\s+\d+\s+of\s+\d+\s*$/i.test(l))continue;
-    let m=l.match(/^(?:answer\s*key|answers)\b\s*:?\s*(\d.*)?$/i);
-    if(m){inKey=true;q=null;l=m[1]||'';if(!l)continue}
-    if(inKey){
-      if(/^part\b/i.test(l)||/^\(?\d{1,3}\s*[–—-]\s*\d{0,3}\)?$/.test(l)||/^\d{1,3}\)$/.test(l)){lastK=0;continue}
-      const ks=[...l.matchAll(/(\d{1,3})\s*[\.\)\-:]\s*(.+?)(?=\s+\d{1,3}\s*[\.\)\-:]\s|$)/g)];
-      if(ks.length){ks.forEach(k=>key[+k[1]]=k[2].trim());lastK=+ks[ks.length-1][1]}else if(lastK)key[lastK]=add(key[lastK],l);
-      continue}
-    if(!/^\d/.test(l)&&(m=l.match(SEC))){const t=m[1].toLowerCase();ctx=/^modified/.test(t)?'mtf':/^true/.test(t)?'tf':/^multiple/.test(t)?'mcq':'id';q=null;continue}
-    if(q&&!q.done&&(m=l.match(/^(?:correct\s+)?(?:answers?|ans|key)\b\s*[:\-.]?\s*(.+)$/i))){q.raw=m[1].trim();q.done=true;continue}
-    if(q&&(m=l.match(/^(?:correct(?:ion)?(?:\s+(?:word|term|phrase|answer))?|replacement|should\s+be)\s*[:\-]\s*(.+)$/i))){q.corr=m[1].trim();q.done=true;continue}
-    if(q&&!q.done&&q.options.length<6&&(m=l.match(/^\(?([A-Da-d])[\.\)]\s*(.+)/))){let t=m[2].trim();if(/^\*|\*$/.test(t)){t=t.replace(/^\*+|\*+$/g,'').trim();q.star=q.options.length}q.options.push(t);continue}
-    if(m=l.match(/^(?:Q(?:uestion)?\.?\s*)?(\d{1,3})\s*[\.\):\-]\s*(.+)/i)){q={n:+m[1],q:m[2].trim(),options:[],star:-1,ctx};qs.push(q);continue}
-    if(q&&!q.done)q.options.length?q.options[q.options.length-1]=add(q.options[q.options.length-1],l):q.q=add(q.q,l);
-  }
-  return qs.slice(0,50).filter(d=>d.q).map(d=>{
-    const raw=String(d.raw??key[d.n]??'').trim(),opts=d.options.slice(0,4),c=d.ctx;
-    const isTF=opts.length===2&&opts.every(t=>/^(true|false)$/i.test(t));
-    const o={type:'',q:d.q,time:20,correct:-1,options:[],answers:[]};
-    const letter=raw.match(/^\(?([A-Da-d])(?:[\.\):\s]|$)/);
-    if(opts.length>=2&&!isTF){
-      o.type='mcq';o.options=opts;
-      if(letter)o.correct=L(letter[1]);else if(raw)o.correct=opts.findIndex(t=>t.toLowerCase()===raw.toLowerCase());else if(d.star>=0)o.correct=d.star;
-      if(o.correct>=opts.length)o.correct=-1;
-    }else{
-      let r2=raw;if(isTF){if(letter&&L(letter[1])<2)r2=opts[L(letter[1])];else if(!raw&&d.star>=0)r2=opts[d.star]}
-      let tm=r2.match(/^(true|false|t|f)\b\s*(?:[,;|:\-–—.]\s*)?(.*)$/i);
-      if(!tm&&!r2&&d.corr)tm=['','false',''];
-      const isT=tm&&/^t/i.test(tm[1]),corr=(d.corr||(tm?tm[2]:'')).trim();
-      if(c==='id'&&!isTF){o.type='id';o.answers=split(raw)}
-      else if(tm){
-        o.correct=isT?0:1;
-        if(corr||c==='mtf'){o.type='mtf';if(!isT)o.answers=split(corr)}else o.type='tf';
-      }else if(raw){o.type='id';o.answers=split(raw)}
-      else{o.type=c==='tf'||isTF?'tf':c==='mtf'?'mtf':c==='id'?'id':/true\s*(?:or|\/)\s*false/i.test(d.q)?'tf':'id'}
-    }
-    o.miss=o.type==='mcq'?o.correct<0:(o.type==='id'?!o.answers.length:(o.correct<0||(o.type==='mtf'&&o.correct===1&&!o.answers.length)));
-    return o;
-  });
-}
-
-let uid=0;
-const TYPES={mcq:'Multiple choice',tf:'True / False',mtf:'Modified T/F',id:'Identification'};
-const splitA=t=>t.split('|').map(x=>x.trim()).filter(Boolean);
-const qbody=(d,n)=>{
-  if(d.type==='mcq')return [0,1,2,3].map(k=>`<label class="oi o${k}"><input type="radio" name="c${n}" value="${k}"${k===d.correct?' checked':''}><input class="ov" placeholder="Option ${k+1}${k>1?' (optional)':''}" maxlength="100" value="${esc((d.options||[])[k]||'')}"></label>`).join('')+`<div class="mut hint">Select the circle next to the correct answer.</div>`;
-  if(d.type==='id')return `<label class="f" style="margin:10px 0 0">Accepted answers (separate with | )<input class="ia" maxlength="300" placeholder="Paris | City of Paris" value="${esc((d.answers||[]).join(' | '))}"></label><div class="mut hint">Players type their answer. Capital letters and punctuation are ignored. Also use this for fill-in-the-blank.</div>`;
-  const tf=['True','False'].map((t,k)=>`<label class="oi o${k?0:3}"><input type="radio" name="c${n}" value="${k}"${k===d.correct?' checked':''}><b>${t}</b></label>`).join('');
-  return `<div class="tfr">${tf}</div>`+(d.type==='mtf'?`<label class="f" style="margin:12px 0 0">If False, the correct word or phrase<input class="ma" maxlength="300" placeholder="e.g. Paris | Paris, France" value="${esc((d.answers||[]).join(' | '))}"></label><div class="mut hint">Players who pick False must also type this to earn the point.</div>`:'');
+    <script>
+      const $ = (s, e = document) => e.querySelector(s),
+        $$ = (s, e = document) => [...e.querySelectorAll(s)];
+      const esc = s =>
+        String(s).replace(
+          /[&<>"']/g,
+          c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c],
+        );
+      const api = async (u, body) => {
+        const r = await fetch(
+          '/api' + u,
+          body
+            ? { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }
+            : undefined,
+        );
+        const j = await r.json().catch(() => ({}));
+        if (!r.ok) throw Error(j.error || 'Something went wrong. Please try again.');
+        return j;
+      };
+      const svg = (d, cls = '') => `<svg class="ic ${cls}" viewBox="0 0 24 24" aria-hidden="true">${d}</svg>`;
+const IC = {
+  clock: '<circle cx="12" cy="13" r="8"/><path d="M12 9v4l3 2M9 2h6"/>',
+  bolt: '<path d="M13 2 4 14h7l-1 8 9-12h-7z"/>',
+  trophy: '<path d="M7 4h10v5a5 5 0 0 1-10 0zM7 6H4c0 3 1 4 3 4M17 6h3c0 3-1 4-3 4M12 14v4M8 21h8M10 18h4"/>',
+  play: '<path d="M7 4v16l13-8z"/>',
+  redo: '<path d="M3 12a9 9 0 1 0 3-6.7M3 3v5h5"/>',
+  plus: '<path d="M12 5v14M5 12h14"/>',
+  file: '<path d="M14 3H6v18h12V7zM14 3v4h4M9 13h6M9 17h6"/>',
+  x: '<path d="M6 6l12 12M18 6 6 18"/>',
+  warn: '<path d="M12 3 2 21h20zM12 10v5M12 18h.01"/>'
 };
-const qblock=(d={})=>{d={type:'mcq',q:'',time:20,correct:0,options:[],answers:[],...d};const n=++uid;
-  return `<details class="qc${d.miss?' miss':''}" data-n="${n}"${d.open?' open':''}><summary><span class="qno"></span><span class="bdg">${TYPES[d.type]}</span><span class="qs">${esc(d.q)||'New question'}</span><button type="button" class="btn ghost sm x" title="Remove">✕</button></summary><div class="qb"><div class="qh row"><select class="qy">${Object.entries(TYPES).map(([k,t])=>`<option value="${k}"${k===d.type?' selected':''}>${t}</option>`).join('')}</select><select class="qt">${[10,20,30,45,60,90].map(t=>`<option value="${t}"${t==d.time?' selected':''}>${t}s</option>`).join('')}</select></div><input class="qi" placeholder="Type your question" maxlength="300" value="${esc(d.q)}"><div class="qx">${qbody(d,n)}</div></div></details>`};
-const readQ=c=>{
-  const type=$('.qy',c).value,q=$('.qi',c).value.trim(),o={type,q,time:+$('.qt',c).value};
-  const rc=$('input[type=radio]:checked',c),cor=rc?+rc.value:-1;
-  if(!q)return[o,'needs question text.'];
-  if(type==='mcq'){const op=$$('.ov',c).map((e,i)=>({t:e.value.trim(),i})).filter(x=>x.t);o.options=op.map(x=>x.t);o.correct=op.findIndex(x=>x.i===cor);if(op.length<2)return[o,'needs at least 2 options.'];if(o.correct<0)return[o,'needs a correct answer selected.']}
-  else if(type==='id'){o.answers=splitA($('.ia',c).value);if(!o.answers.length)return[o,'needs at least one accepted answer.']}
-  else{o.correct=cor;if(cor<0)return[o,'needs True or False selected.'];if(type==='mtf'&&cor===1){o.answers=splitA($('.ma',c).value);if(!o.answers.length)return[o,'needs the correct word for False.']}}
-  return[o];
+// [color, drawing] for each avatar. The position in this list is what gets saved.
+const AV = [
+  ['#0891b2', '<rect x="5" y="8" width="14" height="11" rx="3"/><path d="M12 8V4M9 13h.01M15 13h.01M9 16h6"/>'],
+  ['#16a34a', '<path d="M12 3c5 0 8 3 8 7 0 5-5 11-8 11s-8-6-8-11c0-4 3-7 8-7zM8 11l2 2M16 11l-2 2"/>'],
+  ['#ea580c', '<path d="M4 4l5 3h6l5-3v9l-8 8-8-8zM9 12h.01M15 12h.01M12 17h.01"/>'],
+  ['#db2777', '<path d="M5 21V11a7 7 0 0 1 14 0v10l-3-2-2 2-2-2-2 2-2-2zM9 11h.01M15 11h.01"/>'],
+  ['#9333ea', '<path d="M6 4h12l4 6-10 11L2 10zM2 10h20M9 10l3 11 3-11"/>'],
+  ['#dc2626', '<path d="M12 3c1 5 6 6 6 11a6 6 0 0 1-12 0c0-3 2-4 3-6 1 2 2 2 2 2s-1-4 1-7z"/>'],
+  ['#2563eb', '<path d="M12 3c4 2 6 6 5 12H7C6 9 8 5 12 3zM7 13l-3 5h4M17 13l3 5h-4M10 19v2M14 19v2"/><circle cx="12" cy="9" r="2"/>'],
+  ['#4f46e5', '<circle cx="12" cy="12" r="6"/><path d="M5 17c-6 3 1-3 7-7s12-6 7-1"/>'],
+  ['#ca8a04', '<path d="m3 7 5 4 4-7 4 7 5-4-2 12H5z"/>'],
+  ['#d97706', '<path d="M13 2 4 14h7l-1 8 9-12h-7z"/>'],
+  ['#7c3aed', '<path d="m12 3 3 6 6 1-4 4 1 7-6-3-6 3 1-7-4-4 6-1z"/>'],
+  ['#475569', '<path d="M20 14A8 8 0 1 1 10 4a7 7 0 0 0 10 10z"/>']
+];
+// Older saved scores hold an emoji or a color number; anything unknown falls back to the first avatar.
+const badge = (name, av) => {
+  const [color, drawing] = AV[+av] || AV[0];
+  return `<span class="badge" style="background:${color}" title="${esc(name || '')}">${svg(drawing)}</span>`;
 };
-function create(){
-  v.innerHTML=`<h2>Create a quiz room</h2><div class="card"><label class="f">Quiz title<input id="ct" maxlength="80" placeholder="e.g. Philippine History Blitz"></label><label class="f" style="margin:0">Host name<input id="ch" maxlength="20" value="${esc(S.name||'')}" placeholder="Your name"></label></div>
-  <div class="card"><h3>Import from PDF</h3><p class="mut" style="margin-top:0">Upload a text-based PDF. Multiple choice, true/false, modified true/false and identification are detected. Questions appear in the panel below for you to review and edit.</p><label class="btn ghost sm" style="cursor:pointer">📄 Choose PDF<input type="file" id="pf" accept="application/pdf,.pdf" hidden></label><details class="mut" style="margin-top:14px"><summary style="cursor:pointer">Expected PDF format</summary><pre class="fmt">Multiple Choice
+      // Feather-style line icons, inlined so there is nothing extra to download.
+      const icon = paths =>
+        `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">${paths}</svg>`;
+      let S = {};
+      try {
+        S = JSON.parse(localStorage.qv || '{}');
+      } catch {}
+      S.mine = S.mine || [];
+      const sv = () => (localStorage.qv = JSON.stringify(S));
+      const v = $('#v');
+      const toast = (m, ms = 2600) => {
+        const t = $('#toast');
+        t.textContent = m;
+        t.classList.add('on');
+        clearTimeout(t.h);
+        t.h = setTimeout(() => t.classList.remove('on'), ms);
+      };
+      const remember = r => {
+        S.mine = [{ id: r.id, title: r.title }, ...S.mine.filter(x => x.id !== r.id)].slice(0, 30);
+        sv();
+      };
+
+      // Sounds are generated with WebAudio, so there are no audio files to host.
+      let ac;
+      const tone = (f, d = 0.12, t = 'sine', vol = 0.15, at = 0) => {
+        if (S.mute) return;
+        try {
+          ac = ac || new AudioContext();
+          const o = ac.createOscillator(),
+            g = ac.createGain(),
+            n = ac.currentTime + at;
+          o.type = t;
+          o.frequency.value = f;
+          g.gain.setValueAtTime(vol, n);
+          g.gain.exponentialRampToValueAtTime(0.001, n + d);
+          o.connect(g);
+          g.connect(ac.destination);
+          o.start(n);
+          o.stop(n + d);
+        } catch {}
+      };
+      const sfx = {
+        click: () => tone(660, 0.06, 'triangle', 0.1),
+        ok: () => [523, 659, 784].forEach((f, i) => tone(f, 0.2, 'sine', 0.18, i * 0.09)),
+        no: () => {
+          tone(180, 0.3, 'sawtooth', 0.1);
+          tone(130, 0.3, 'sawtooth', 0.1, 0.12);
+        },
+        tick: () => tone(900, 0.04, 'square', 0.04),
+        win: () => [523, 659, 784, 1047, 1319].forEach((f, i) => tone(f, 0.28, 'triangle', 0.18, i * 0.1)),
+      };
+      document.addEventListener('click', e => {
+        if (e.target.closest('button,a.btn,nav a') && !e.target.closest('.opt')) sfx.click();
+      });
+
+      const chrome = () => {
+        document.documentElement.dataset.theme =
+          S.theme || (matchMedia('(prefers-color-scheme:light)').matches ? 'light' : 'dark');
+        $('#thm').innerHTML = icon(
+          document.documentElement.dataset.theme === 'dark'
+            ? '<path d="M21 13A9 9 0 1 1 11 3a7 7 0 0 0 10 10z"/>'
+            : '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M5 5l1.5 1.5M17.5 17.5L19 19M5 19l1.5-1.5M17.5 6.5L19 5"/>',
+        );
+        $('#snd').innerHTML = icon(
+          '<path d="M11 5 6 9H3v6h3l5 4z"/>' +
+            (S.mute ? '<path d="m16 9 6 6m0-6-6 6"/>' : '<path d="M16 9a5 5 0 0 1 0 6"/>'),
+        );
+        $('#prof').innerHTML = S.name ? `${badge(S.name, S.avatar)}<b>${esc(S.name)}</b>` : 'Profile';
+      };
+      $('#thm').onclick = () => {
+        S.theme = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark';
+        sv();
+        chrome();
+      };
+      $('#snd').onclick = () => {
+        S.mute = !S.mute;
+        sv();
+        chrome();
+        sfx.click();
+      };
+      $('#prof').onclick = () => profile();
+      function profile(cb) {
+        const m = document.createElement('div');
+        m.className = 'modal';
+        let av = AV[+S.avatar] ? +S.avatar : 0;
+        m.innerHTML = `<div class="card"><h2>Your profile</h2><label class="f">Nickname<input id="pn" maxlength="20" value="${esc(S.name || '')}" placeholder="Juan Ponce Enrile"></label><div class="mut">Pick an avatar</div><div class="avs">${AV.map((c, i) => `<button type="button" data-i="${i}" aria-label="Avatar ${i + 1}" class="${i === av ? 'sel' : ''}">${badge('', i)}</button>`).join('')}</div><div class="row"><button class="btn" id="ps">Save profile</button><button class="btn ghost" id="pc">Cancel</button></div></div>`;
+        document.body.appendChild(m);
+        $('#pn', m).focus();
+        $$('.avs button', m).forEach(
+          b =>
+            (b.onclick = () => {
+              $$('.avs button', m).forEach(x => x.classList.remove('sel'));
+              b.classList.add('sel');
+              av = +b.dataset.i;
+              sfx.ok();
+            }),
+        );
+        $('#pc', m).onclick = () => m.remove();
+        $('#ps', m).onclick = () => {
+          const n = $('#pn', m).value.trim();
+          if (!n) return toast('Enter a nickname first');
+          S.name = n;
+          S.avatar = String(av);
+          sv();
+          chrome();
+          m.remove();
+          cb && cb();
+        };
+      }
+
+      // Used instead of confirm(), so the dialog matches the rest of the app.
+      const ask = (title, msg, yes) =>
+        new Promise(done => {
+          const m = document.createElement('div'),
+            last = document.activeElement;
+          m.className = 'modal';
+          m.innerHTML = `<div class="card" role="alertdialog" aria-modal="true" aria-labelledby="qt" aria-describedby="qm" style="text-align:center"><div style="color:var(--c);font-size:2.6rem">${svg(IC.warn)}</div><h2 id="qt">${esc(title)}</h2><p class="mut" id="qm">${esc(msg)}</p><div class="row" style="justify-content:center"><button type="button" class="btn ghost" data-a="0">Cancel</button><button type="button" class="btn" data-a="1">${esc(yes)}</button></div></div>`;
+          document.body.appendChild(m);
+          const b = $$('button', m);
+          b[0].focus();
+          const close = v => {
+            m.remove();
+            last && last.focus && last.focus();
+            done(v);
+          };
+          m.onclick = e => {
+            const x = e.target.closest('button');
+            if (x) close(x.dataset.a === '1');
+            else if (e.target === m) close(false);
+          };
+          m.onkeydown = e => {
+            if (e.key === 'Escape') close(false);
+            if (e.key === 'Tab') {
+              e.preventDefault();
+              b[document.activeElement === b[0] ? 1 : 0].focus();
+            }
+          };
+        });
+
+      function confetti() {
+        const c = $('#fx'),
+          x = c.getContext('2d');
+        c.width = innerWidth;
+        c.height = innerHeight;
+        const cols = ['#00e5ff', '#a64dff', '#ff3d9a', '#ffd23d', '#38ff7a'];
+        const p = Array.from({ length: 150 }, () => ({
+          x: innerWidth / 2,
+          y: innerHeight * 0.4,
+          vx: (Math.random() - 0.5) * 18,
+          vy: Math.random() * -16 - 4,
+          s: Math.random() * 8 + 4,
+          c: cols[(Math.random() * 5) | 0],
+          r: Math.random() * 6,
+        }));
+        let f = 0;
+        (function d() {
+          x.clearRect(0, 0, c.width, c.height);
+          p.forEach(q => {
+            q.vy += 0.45;
+            q.x += q.vx;
+            q.y += q.vy;
+            q.r += 0.2;
+            x.save();
+            x.translate(q.x, q.y);
+            x.rotate(q.r);
+            x.fillStyle = q.c;
+            x.fillRect(-q.s / 2, -q.s / 2, q.s, q.s * 0.6);
+            x.restore();
+          });
+          if (++f < 150) requestAnimationFrame(d);
+          else x.clearRect(0, 0, c.width, c.height);
+        })();
+      }
+      const countUp = (el, to) => {
+        const t0 = performance.now();
+        (function s(n) {
+          const k = Math.min(1, (n - t0) / 1200);
+          el.textContent = Math.round(to * (1 - Math.pow(1 - k, 3)));
+          if (k < 1) requestAnimationFrame(s);
+        })(t0);
+      };
+
+      const joinForm = () =>
+        `<form class="join" id="jf"><input id="jc" maxlength="6" placeholder="CODE" autocomplete="off"><button class="btn">Join</button></form>`;
+      const bindJoin = () => {
+        const f = $('#jf');
+        f &&
+          (f.onsubmit = e => {
+            e.preventDefault();
+            const c = $('#jc').value.trim().toUpperCase();
+            if (c) location.hash = '#/r/' + c;
+          });
+      };
+      function home() {
+        v.innerHTML = `<section class="hero"><h1>Make a quiz.<br><span class="grad">Send the link.</span></h1><p class="mut">Players can answer whenever they have time. Each room keeps its own leaderboard.</p><a class="btn" href="#/create">${svg(IC.plus)} Create a room</a>${joinForm()}
+  <div class="feat"><div class="card">${svg(IC.clock)}<b>Play anytime</b><span class="mut">No host needed. Retake a quiz as often as you like.</span></div><div class="card">${svg(IC.bolt)}<b>Points and score</b><span class="mut">Quick correct answers earn more points. You also get a percentage score.</span></div><div class="card">${svg(IC.trophy)}<b>Room leaderboard</b><span class="mut">Shows the best attempt of every player.</span></div></div></section>`;
+        bindJoin();
+      }
+      function join() {
+        v.innerHTML = `<div class="card" style="text-align:center"><h2>Join a room</h2><p class="mut">Enter the 6-character code from your host.</p>${joinForm()}</div>`;
+        bindJoin();
+        $('#jc').focus();
+      }
+      function mine() {
+        v.innerHTML = `<h2>My rooms</h2>${S.mine.length ? S.mine.map(r => `<a class="card" style="display:flex;justify-content:space-between;color:inherit;text-decoration:none" href="#/r/${r.id}"><b>${esc(r.title)}</b><span class="code" style="font-size:1rem">${r.id}</span></a>`).join('') : `<div class="card mut">No rooms yet. Rooms you create or visit show up here.</div><a class="btn" href="#/create">${svg(IC.plus)} Create a room</a>`}`;
+      }
+
+      // PDFs are read in the browser with pdf.js, so the file is never uploaded.
+      const PDFJS = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/';
+      const loadPdf = () =>
+        window.pdfjsLib
+          ? Promise.resolve()
+          : new Promise((ok, no) => {
+              const e = document.createElement('script');
+              e.src = PDFJS + 'pdf.min.js';
+              e.onload = () => {
+                pdfjsLib.GlobalWorkerOptions.workerSrc = PDFJS + 'pdf.worker.min.js';
+                ok();
+              };
+              e.onerror = () => no(Error('Could not load the PDF reader. Check your internet connection.'));
+              document.head.appendChild(e);
+            });
+      async function pdfLines(file) {
+        const pdf = await pdfjsLib.getDocument({ data: await file.arrayBuffer() }).promise,
+          out = [];
+        let keyMode = false;
+        const foot = t => /\bpage\s+\d+\s+of\s+\d+\s*$/i.test(t);
+        for (let p = 1; p <= pdf.numPages; p++) {
+          const tc = await (await pdf.getPage(p)).getTextContent(),
+            rows = {},
+            segs = [];
+          tc.items.forEach(it => {
+            if (it.str === '') return;
+            const k = Math.round(it.transform[5] / 3);
+            (rows[k] = rows[k] || []).push(it);
+          });
+          Object.keys(rows)
+            .sort((a, b) => b - a)
+            .forEach(k => {
+              const parts = [];
+              let cur = null;
+              rows[k]
+                .sort((a, b) => a.transform[4] - b.transform[4])
+                .forEach(it => {
+                  const x = it.transform[4];
+                  if (cur && x - cur.end > 15) {
+                    parts.push(cur);
+                    cur = null;
+                  }
+                  if (!cur) cur = { x, k: +k, t: '', end: x };
+                  if (cur.t && x - cur.end > 1.5 && !/\s$/.test(cur.t) && !/^\s/.test(it.str)) cur.t += ' ';
+                  cur.t += it.str;
+                  cur.end = x + it.width;
+                });
+              if (cur) parts.push(cur);
+              parts.forEach(q => (q.t = q.t.replace(/\s+/g, ' ').trim()));
+              const text = parts
+                .map(q => q.t)
+                .join(' ')
+                .trim();
+              if (!keyMode) {
+                if (text && !foot(text)) out.push(text);
+                if (/^answer\s*key\b/i.test(text)) keyMode = true;
+              } else
+                parts.forEach(q => {
+                  if (q.t && !foot(q.t)) segs.push(q);
+                });
+            });
+          if (segs.length) {
+            // answer key: read multi-column layouts column by column
+            const xs = [...new Set(segs.map(q => Math.round(q.x)))].sort((a, b) => a - b),
+              cols = [];
+            xs.forEach(x => {
+              const c = cols[cols.length - 1];
+              if (!c || x - c >= 18) cols.push(x);
+            });
+            const col = q => {
+              let c = 0;
+              cols.forEach((x, i) => {
+                if (q.x >= x - 1) c = i;
+              });
+              return c;
+            };
+            cols.forEach((_, i) =>
+              segs
+                .filter(q => col(q) === i)
+                .sort((a, b) => b.k - a.k)
+                .forEach(q => out.push(q.t)),
+            );
+          }
+        }
+        return out.filter(Boolean);
+      }
+      function parseQs(lines) {
+        const qs = [],
+          key = {};
+        let q = null,
+          ctx = '',
+          inKey = false;
+        let lastK = 0;
+        const L = c => c.toUpperCase().charCodeAt(0) - 65,
+          add = (a, b) => (/-$/.test(a) && /^[a-z]/.test(b) ? a + b : a + ' ' + b);
+        const split = t =>
+          t
+            .split(/\s*[|;]\s*/)
+            .flatMap(x => {
+              x = x.trim();
+              const m = x.match(/^(.*?)\s*\(\s*(?:or|also|aka)?\s*([^)]*)\)\s*$/i);
+              return m && m[1] ? [m[1], ...m[2].split(/\s*(?:\/|,|\bor\b)\s*/)] : [x];
+            })
+            .map(x => x.trim())
+            .filter(Boolean);
+        const SEC =
+          /^(?:(?:part|test|section|quiz|set)\s*[\dIVXivx]+\s*[\.\):\-]?\s*|[IVX]+\s*[\.\)]\s*)?(multiple\s*choice|modified\s*(?:true|t)\s*(?:or|\/)\s*(?:false|f)|true\s*(?:or|\/)\s*false|identification|fill[\s-]*in[\s-]*the[\s-]*blanks?|enumeration)\b/i;
+        for (let l of lines) {
+          l = l.trim();
+          if (/^(?:page\s*)?\d+(?:\s*(?:of|\/)\s*\d+)?$/i.test(l) || /\bpage\s+\d+\s+of\s+\d+\s*$/i.test(l))
+            continue;
+          let m = l.match(/^(?:answer\s*key|answers)\b\s*:?\s*(\d.*)?$/i);
+          if (m) {
+            inKey = true;
+            q = null;
+            l = m[1] || '';
+            if (!l) continue;
+          }
+          if (inKey) {
+            if (/^part\b/i.test(l) || /^\(?\d{1,3}\s*[–—-]\s*\d{0,3}\)?$/.test(l) || /^\d{1,3}\)$/.test(l)) {
+              lastK = 0;
+              continue;
+            }
+            const ks = [...l.matchAll(/(\d{1,3})\s*[\.\)\-:]\s*(.+?)(?=\s+\d{1,3}\s*[\.\)\-:]\s|$)/g)];
+            if (ks.length) {
+              ks.forEach(k => (key[+k[1]] = k[2].trim()));
+              lastK = +ks[ks.length - 1][1];
+            } else if (lastK) key[lastK] = add(key[lastK], l);
+            continue;
+          }
+          if (!/^\d/.test(l) && (m = l.match(SEC))) {
+            const t = m[1].toLowerCase();
+            ctx = /^modified/.test(t) ? 'mtf' : /^true/.test(t) ? 'tf' : /^multiple/.test(t) ? 'mcq' : 'id';
+            q = null;
+            continue;
+          }
+          if (q && !q.done && (m = l.match(/^(?:correct\s+)?(?:answers?|ans|key)\b\s*[:\-.]?\s*(.+)$/i))) {
+            q.raw = m[1].trim();
+            q.done = true;
+            continue;
+          }
+          if (
+            q &&
+            (m = l.match(
+              /^(?:correct(?:ion)?(?:\s+(?:word|term|phrase|answer))?|replacement|should\s+be)\s*[:\-]\s*(.+)$/i,
+            ))
+          ) {
+            q.corr = m[1].trim();
+            q.done = true;
+            continue;
+          }
+          if (q && !q.done && q.options.length < 6 && (m = l.match(/^\(?([A-Da-d])[\.\)]\s*(.+)/))) {
+            let t = m[2].trim();
+            if (/^\*|\*$/.test(t)) {
+              t = t.replace(/^\*+|\*+$/g, '').trim();
+              q.star = q.options.length;
+            }
+            q.options.push(t);
+            continue;
+          }
+          if ((m = l.match(/^(?:Q(?:uestion)?\.?\s*)?(\d{1,3})\s*[\.\):\-]\s*(.+)/i))) {
+            q = { n: +m[1], q: m[2].trim(), options: [], star: -1, ctx };
+            qs.push(q);
+            continue;
+          }
+          if (q && !q.done)
+            q.options.length
+              ? (q.options[q.options.length - 1] = add(q.options[q.options.length - 1], l))
+              : (q.q = add(q.q, l));
+        }
+        return qs
+          .slice(0, 50)
+          .filter(d => d.q)
+          .map(d => {
+            const raw = String(d.raw ?? key[d.n] ?? '').trim(),
+              opts = d.options.slice(0, 4),
+              c = d.ctx;
+            const isTF = opts.length === 2 && opts.every(t => /^(true|false)$/i.test(t));
+            const o = { type: '', q: d.q, time: 20, correct: -1, options: [], answers: [] };
+            const letter = raw.match(/^\(?([A-Da-d])(?:[\.\):\s]|$)/);
+            if (opts.length >= 2 && !isTF) {
+              o.type = 'mcq';
+              o.options = opts;
+              if (letter) o.correct = L(letter[1]);
+              else if (raw) o.correct = opts.findIndex(t => t.toLowerCase() === raw.toLowerCase());
+              else if (d.star >= 0) o.correct = d.star;
+              if (o.correct >= opts.length) o.correct = -1;
+            } else {
+              let r2 = raw;
+              if (isTF) {
+                if (letter && L(letter[1]) < 2) r2 = opts[L(letter[1])];
+                else if (!raw && d.star >= 0) r2 = opts[d.star];
+              }
+              let tm = r2.match(/^(true|false|t|f)\b\s*(?:[,;|:\-–—.]\s*)?(.*)$/i);
+              if (!tm && !r2 && d.corr) tm = ['', 'false', ''];
+              const isT = tm && /^t/i.test(tm[1]),
+                corr = (d.corr || (tm ? tm[2] : '')).trim();
+              if (c === 'id' && !isTF) {
+                o.type = 'id';
+                o.answers = split(raw);
+              } else if (tm) {
+                o.correct = isT ? 0 : 1;
+                if (corr || c === 'mtf') {
+                  o.type = 'mtf';
+                  if (!isT) o.answers = split(corr);
+                } else o.type = 'tf';
+              } else if (raw) {
+                o.type = 'id';
+                o.answers = split(raw);
+              } else {
+                o.type =
+                  c === 'tf' || isTF
+                    ? 'tf'
+                    : c === 'mtf'
+                      ? 'mtf'
+                      : c === 'id'
+                        ? 'id'
+                        : /true\s*(?:or|\/)\s*false/i.test(d.q)
+                          ? 'tf'
+                          : 'id';
+              }
+            }
+            o.miss =
+              o.type === 'mcq'
+                ? o.correct < 0
+                : o.type === 'id'
+                  ? !o.answers.length
+                  : o.correct < 0 || (o.type === 'mtf' && o.correct === 1 && !o.answers.length);
+            return o;
+          });
+      }
+
+      let uid = 0;
+      const TYPES = { mcq: 'Multiple choice', tf: 'True / False', mtf: 'Modified T/F', id: 'Identification' };
+      const splitA = t =>
+        t
+          .split('|')
+          .map(x => x.trim())
+          .filter(Boolean);
+      const qbody = (d, n) => {
+        if (d.type === 'mcq')
+          return (
+            [0, 1, 2, 3]
+              .map(
+                k =>
+                  `<label class="oi o${k}"><input type="radio" name="c${n}" value="${k}"${k === d.correct ? ' checked' : ''}><input class="ov" placeholder="Option ${k + 1}${k > 1 ? ' (optional)' : ''}" maxlength="100" value="${esc((d.options || [])[k] || '')}"></label>`,
+              )
+              .join('') + `<div class="mut hint">Select the circle next to the correct answer.</div>`
+          );
+        if (d.type === 'id')
+          return `<label class="f" style="margin:10px 0 0">Accepted answers (separate with | )<input class="ia" maxlength="300" placeholder="Paris | City of Paris" value="${esc((d.answers || []).join(' | '))}"></label><div class="mut hint">Players type their answer. Capital letters and punctuation are ignored. Also use this for fill-in-the-blank.</div>`;
+        const tf = ['True', 'False']
+          .map(
+            (t, k) =>
+              `<label class="oi o${k ? 0 : 3}"><input type="radio" name="c${n}" value="${k}"${k === d.correct ? ' checked' : ''}><b>${t}</b></label>`,
+          )
+          .join('');
+        return (
+          `<div class="tfr">${tf}</div>` +
+          (d.type === 'mtf'
+            ? `<label class="f" style="margin:12px 0 0">If False, the correct word or phrase<input class="ma" maxlength="300" placeholder="e.g. Paris | Paris, France" value="${esc((d.answers || []).join(' | '))}"></label><div class="mut hint">Players who pick False must also type this to earn the point.</div>`
+            : '')
+        );
+      };
+      const qblock = (d = {}) => {
+        d = { type: 'mcq', q: '', time: 20, correct: 0, options: [], answers: [], ...d };
+        const n = ++uid;
+        return `<details class="qc${d.miss ? ' miss' : ''}" data-n="${n}"${d.open ? ' open' : ''}><summary><span class="qno"></span><span class="bdg">${TYPES[d.type]}</span><span class="qs">${esc(d.q) || 'New question'}</span><button type="button" class="btn ghost sm x" title="Remove">${svg(IC.x)}</button></summary><div class="qb"><div class="qh row"><select class="qy">${Object.entries(
+          TYPES,
+        )
+          .map(([k, t]) => `<option value="${k}"${k === d.type ? ' selected' : ''}>${t}</option>`)
+          .join(
+            '',
+          )}</select><select class="qt">${[10, 20, 30, 45, 60, 90].map(t => `<option value="${t}"${t == d.time ? ' selected' : ''}>${t}s</option>`).join('')}</select></div><input class="qi" placeholder="Type your question" maxlength="300" value="${esc(d.q)}"><div class="qx">${qbody(d, n)}</div></div></details>`;
+      };
+      const readQ = c => {
+        const type = $('.qy', c).value,
+          q = $('.qi', c).value.trim(),
+          o = { type, q, time: +$('.qt', c).value };
+        const rc = $('input[type=radio]:checked', c),
+          cor = rc ? +rc.value : -1;
+        if (!q) return [o, 'needs question text.'];
+        if (type === 'mcq') {
+          const op = $$('.ov', c)
+            .map((e, i) => ({ t: e.value.trim(), i }))
+            .filter(x => x.t);
+          o.options = op.map(x => x.t);
+          o.correct = op.findIndex(x => x.i === cor);
+          if (op.length < 2) return [o, 'needs at least 2 options.'];
+          if (o.correct < 0) return [o, 'needs a correct answer selected.'];
+        } else if (type === 'id') {
+          o.answers = splitA($('.ia', c).value);
+          if (!o.answers.length) return [o, 'needs at least one accepted answer.'];
+        } else {
+          o.correct = cor;
+          if (cor < 0) return [o, 'needs True or False selected.'];
+          if (type === 'mtf' && cor === 1) {
+            o.answers = splitA($('.ma', c).value);
+            if (!o.answers.length) return [o, 'needs the correct word for False.'];
+          }
+        }
+        return [o];
+      };
+      function create() {
+        v.innerHTML = `<h2>Create a quiz room</h2><div class="card"><label class="f">Quiz title<input id="ct" maxlength="80" placeholder="Webdev Quiz"></label><label class="f" style="margin:0">Host name<input id="ch" maxlength="20" value="${esc(S.name || '')}" placeholder="Juan Ponce Enrile"></label></div>
+  <div class="card"><h3>Import from PDF</h3><p class="mut" style="margin-top:0">Upload a text-based PDF. Multiple choice, true/false, modified true/false and identification are detected. Questions appear in the panel below for you to review and edit.</p><label class="btn ghost sm" style="cursor:pointer">${svg(IC.file)} Choose PDF<input type="file" id="pf" accept="application/pdf,.pdf" hidden></label><details class="mut" style="margin-top:14px"><summary style="cursor:pointer">Expected PDF format</summary><pre class="fmt">Multiple Choice
 1. What is the capital of France?
 A. Berlin
 B. Paris
@@ -294,126 +720,409 @@ Correct word: Paris
 Identification
 4. Largest planet in our solar system?
 Answer: Jupiter | Jupiter planet</pre><div>Put a section title (like "Identification") before each group so types are detected exactly. An "Answer Key" list at the end (1. B, 2. True, 3. Jupiter) or an asterisk after the correct option also works. Several accepted answers are separated with |. Scanned or image-only PDFs can't be read.</div></details></div>
-  <div class="card qwrap"><div class="qhead"><h3 style="margin:0">Questions <span class="mut" id="qn">0</span></h3><div class="row"><select id="nt">${Object.entries(TYPES).map(([k,t])=>`<option value="${k}">${t}</option>`).join('')}</select><button class="btn ghost sm" id="aq">＋ Add</button><button class="btn ghost sm" id="ca">Clear</button></div></div><div class="qpanel" id="create-list"></div></div><button class="btn" id="cs">Create room</button>`;
-  const L=$('#create-list'),upd=()=>$('#qn').textContent=$$('.qc',L).length;
-  L.insertAdjacentHTML('beforeend',qblock({open:true}));upd();
-  $('#aq').onclick=()=>{L.insertAdjacentHTML('beforeend',qblock({type:$('#nt').value,open:true}));upd();L.scrollTop=L.scrollHeight;[...$$('.qi',L)].pop().focus()};
-  $('#ca').onclick=async()=>{if($$('.qc',L).length&&await ask('Remove all questions?','Every question on this page will be deleted.','Remove all')){L.innerHTML='';upd()}};
-  L.onclick=e=>{const x=e.target.closest('.x');if(x){e.preventDefault();x.closest('.qc').remove();upd()}};
-  L.oninput=e=>{if(e.target.classList.contains('qi'))$('.qs',e.target.closest('.qc')).textContent=e.target.value||'New question'};
-  L.onchange=e=>{const t=e.target,c=t.closest('.qc');if(!c)return;
-    if(t.classList.contains('qy')){const d={type:t.value,q:$('.qi',c).value,correct:0};$('.qx',c).innerHTML=qbody(d,c.dataset.n);$('.bdg',c).textContent=TYPES[d.type]}
-    else if(t.type==='radio')c.classList.remove('miss')};
-  $('#pf').onchange=async e=>{
-    const f=e.target.files[0];if(!f)return;toast('Reading PDF…');
-    try{await loadPdf();const qs=parseQs(await pdfLines(f));
-      if(!qs.length)throw Error('No questions found. Check the expected PDF format.');
-      const first=$$('.qc',L);if(first.length===1&&!$('.qi',first[0]).value.trim())first[0].remove();
-      const start=$$('.qc',L).length;qs.forEach(d=>L.insertAdjacentHTML('beforeend',qblock({...d,open:d.miss})));upd();
-      if(!$('#ct').value.trim())$('#ct').value=f.name.replace(/\.pdf$/i,'').replace(/[_-]+/g,' ').slice(0,80);
-      const miss=qs.filter(d=>d.miss).length;sfx.ok();
-      toast(`Imported ${qs.length} question${qs.length>1?'s':''}`+(miss?` · ${miss} need attention`:''));
-      const t=$('.qc.miss',L)||$$('.qc',L)[start];L.scrollTop=t.offsetTop-L.offsetTop-8;
-    }catch(err){toast(err.message||'Could not read that PDF')}
-    e.target.value='';
-  };
-  $('#cs').onclick=async()=>{
-    if(!$('#ct').value.trim())return toast('Give your quiz a title');
-    const cards=$$('.qc',L);if(!cards.length)return toast('Add at least one question');
-    const questions=[];
-    for(const[i,c]of cards.entries()){const[o,err]=readQ(c);if(err){c.open=true;c.classList.add('miss');L.scrollTop=c.offsetTop-L.offsetTop-8;return toast(`Question ${i+1} ${err}`)}questions.push(o)}
-    try{const r=await api('/rooms',{title:$('#ct').value,host:$('#ch').value,questions});
-      const chk=await api('/rooms/'+r.id);
-      if(chk.questions.length!==questions.length||chk.questions.some((x,i)=>x.type!==questions[i].type))return toast('Your server is outdated and dropped some questions. Replace server.js with the latest version, restart it, then create the room again.',10000);remember({id:r.id,title:$('#ct').value});sfx.win();confetti();location.hash='#/r/'+r.id}catch(e){toast(e.message)}};
-}
+  <div class="card qwrap"><div class="qhead"><h3 style="margin:0">Questions <span class="mut" id="qn">0</span></h3><div class="row"><select id="nt">${Object.entries(
+    TYPES,
+  )
+    .map(([k, t]) => `<option value="${k}">${t}</option>`)
+    .join(
+      '',
+    )}</select><button class="btn ghost sm" id="aq">${svg(IC.plus)} Add question</button><button class="btn ghost sm" id="ca">Clear</button></div></div><div class="qpanel" id="create-list"></div></div><button class="btn" id="cs">Create room</button>`;
+        const L = $('#create-list'),
+          upd = () => ($('#qn').textContent = $$('.qc', L).length);
+        L.insertAdjacentHTML('beforeend', qblock({ open: true }));
+        upd();
+        $('#aq').onclick = () => {
+          L.insertAdjacentHTML('beforeend', qblock({ type: $('#nt').value, open: true }));
+          upd();
+          L.scrollTop = L.scrollHeight;
+          [...$$('.qi', L)].pop().focus();
+        };
+        $('#ca').onclick = async () => {
+          if (
+            $$('.qc', L).length &&
+            (await ask('Remove all questions?', 'Every question on this page will be deleted.', 'Remove all'))
+          ) {
+            L.innerHTML = '';
+            upd();
+          }
+        };
+        L.onclick = e => {
+          const x = e.target.closest('.x');
+          if (x) {
+            e.preventDefault();
+            x.closest('.qc').remove();
+            upd();
+          }
+        };
+        L.oninput = e => {
+          if (e.target.classList.contains('qi'))
+            $('.qs', e.target.closest('.qc')).textContent = e.target.value || 'New question';
+        };
+        L.onchange = e => {
+          const t = e.target,
+            c = t.closest('.qc');
+          if (!c) return;
+          if (t.classList.contains('qy')) {
+            const d = { type: t.value, q: $('.qi', c).value, correct: 0 };
+            $('.qx', c).innerHTML = qbody(d, c.dataset.n);
+            $('.bdg', c).textContent = TYPES[d.type];
+          } else if (t.type === 'radio') c.classList.remove('miss');
+        };
+        $('#pf').onchange = async e => {
+          const f = e.target.files[0];
+          if (!f) return;
+          toast('Reading PDF…');
+          try {
+            await loadPdf();
+            const qs = parseQs(await pdfLines(f));
+            if (!qs.length) throw Error('No questions found. Check the expected PDF format.');
+            const first = $$('.qc', L);
+            if (first.length === 1 && !$('.qi', first[0]).value.trim()) first[0].remove();
+            const start = $$('.qc', L).length;
+            qs.forEach(d => L.insertAdjacentHTML('beforeend', qblock({ ...d, open: d.miss })));
+            upd();
+            if (!$('#ct').value.trim())
+              $('#ct').value = f.name
+                .replace(/\.pdf$/i, '')
+                .replace(/[_-]+/g, ' ')
+                .slice(0, 80);
+            const miss = qs.filter(d => d.miss).length;
+            sfx.ok();
+            toast(
+              `Imported ${qs.length} question${qs.length > 1 ? 's' : ''}` +
+                (miss ? ` · ${miss} need attention` : ''),
+            );
+            const t = $('.qc.miss', L) || $$('.qc', L)[start];
+            L.scrollTop = t.offsetTop - L.offsetTop - 8;
+          } catch (err) {
+            toast(err.message || 'Could not read that PDF');
+          }
+          e.target.value = '';
+        };
+        $('#cs').onclick = async () => {
+          if (!$('#ct').value.trim()) return toast('Give your quiz a title');
+          const cards = $$('.qc', L);
+          if (!cards.length) return toast('Add at least one question');
+          const questions = [];
+          for (const [i, c] of cards.entries()) {
+            const [o, err] = readQ(c);
+            if (err) {
+              c.open = true;
+              c.classList.add('miss');
+              L.scrollTop = c.offsetTop - L.offsetTop - 8;
+              return toast(`Question ${i + 1} ${err}`);
+            }
+            questions.push(o);
+          }
+          try {
+            const r = await api('/rooms', { title: $('#ct').value, host: $('#ch').value, questions });
+            const chk = await api('/rooms/' + r.id);
+            if (
+              chk.questions.length !== questions.length ||
+              chk.questions.some((x, i) => x.type !== questions[i].type)
+            )
+              return toast(
+                'Your server is outdated and dropped some questions. Replace server.js with the latest version, restart it, then create the room again.',
+                10000,
+              );
+            remember({ id: r.id, title: $('#ct').value });
+            sfx.win();
+            confetti();
+            location.hash = '#/r/' + r.id;
+          } catch (e) {
+            toast(e.message);
+          }
+        };
+      }
 
-const lbHtml=l=>l.board.length?`<div class="lb">${l.board.map((p,i)=>`<div class="lr${i<3?' top':''}" style="animation-delay:${i*.05}s"><div class="rk">${['🥇','🥈','🥉'][i]||i+1}</div><div class="av">${esc(p.avatar||'🙂')}</div><div><b>${esc(p.name)}</b><small>${p.attempts} attempt${p.attempts>1?'s':''}</small></div><div class="sc">${p.correct}/${p.total} · ${p.score}%</div><div class="pt">${p.points.toLocaleString()}</div></div>`).join('')}</div>`:`<div class="mut">No scores yet. Be the first on the board.</div>`;
-async function room(id){
-  const g=gen;
-  try{const[r,l]=await Promise.all([api('/rooms/'+id),api('/rooms/'+id+'/leaderboard')]);if(g!==gen)return;remember(r);
-    const link=location.origin+location.pathname+'#/r/'+r.id;
-    v.innerHTML=`<div class="card"><div class="mut">Hosted by ${esc(r.host)} · ${r.questions.length} questions · ${l.plays} plays</div><h1 style="font-size:clamp(1.6rem,5vw,2.4rem);margin:8px 0">${esc(r.title)}</h1><div class="code">${r.id}</div><div class="link" style="margin:14px 0"><input readonly id="lk" value="${esc(link)}"><button class="btn ghost sm" id="cp">Copy link</button></div><div class="row"><a class="btn" href="#/play/${r.id}">${S.prog[r.id]?`▶ Resume (${S.prog[r.id].ans.length} of ${r.questions.length} answered)`:'▶ Play now'}</a>${S.prog[r.id]?'<button class="btn ghost" id="so">Start over</button>':''}</div></div><div class="card"><h2>🏆 Leaderboard</h2>${lbHtml(l)}</div>`;
-    $('#cp').onclick=()=>{navigator.clipboard?.writeText(link);$('#lk').select();toast('Link copied')};
-    const so=$('#so');so&&(so.onclick=async()=>{if(await ask('Start over?','Your saved progress for this quiz will be deleted.','Start over')){delete S.prog[r.id];sv();location.hash='#/play/'+r.id}});
-  }catch(e){if(g!==gen)return;v.innerHTML=`<div class="card"><h2>Room not found</h2><p class="mut">${esc(e.message)}</p><a class="btn" href="#/join">Try another code</a></div>`}
-}
+      const lbHtml = l =>
+        l.board.length
+          ? `<div class="lb">${l.board.map((p, i) => `<div class="lr${i < 3 ? ' top' : ''}" style="animation-delay:${i * 0.05}s"><div class="rk">${i < 3 ? svg('<circle cx="12" cy="15" r="6"/><path d="M8 3l3 7M16 3l-3 7M12 13v4"/>', 'medal m' + i) : i + 1}</div><div class="av">${badge(p.name, p.avatar)}</div><div><b>${esc(p.name)}</b><small>${p.state ? `${p.state === 'live' ? '<i class="dot"></i>In progress' : 'Not finished'} · ${p.answered}/${p.total} answered` : `Finished · ${p.attempts} attempt${p.attempts > 1 ? 's' : ''}`}</small></div><div class="sc">${p.correct}/${p.total} · ${p.score}%</div><div class="pt">${p.points.toLocaleString()}</div></div>`).join('')}</div>`
+          : `<div class="mut">No scores yet. Be the first on the board.</div>`;
+      async function room(id) {
+        const g = gen;
+        try {
+          const [r, l] = await Promise.all([api('/rooms/' + id), api('/rooms/' + id + '/leaderboard')]);
+          if (g !== gen) return;
+          remember(r);
+          const link = location.origin + location.pathname + '#/r/' + r.id;
+          v.innerHTML = `<div class="card"><div class="mut">Hosted by ${esc(r.host)} · ${r.questions.length} questions · ${l.plays} plays</div><h1 style="font-size:clamp(1.6rem,5vw,2.4rem);margin:8px 0">${esc(r.title)}</h1><div class="code">${r.id}</div><div class="link" style="margin:14px 0"><input readonly id="lk" value="${esc(link)}"><button class="btn ghost sm" id="cp">Copy link</button></div><div class="row"><a class="btn" href="#/play/${r.id}">${S.prog[r.id] ? `${svg(IC.play)} Resume (${S.prog[r.id].ans.length} of ${r.questions.length} answered)` : `${svg(IC.play)} Play now`}</a>${S.prog[r.id] ? '<button class="btn ghost" id="so">Start over</button>' : ''}</div></div><div class="card"><h2>${svg(IC.trophy)} Live leaderboard</h2><div id="lbx">${lbHtml(l)}</div></div>`;
+          let shown = JSON.stringify(l.board);
+          const poll = setInterval(async () => {
+            if (g !== gen) return clearInterval(poll);
+            if (document.hidden) return;
+            try {
+              const nl = await api('/rooms/' + id + '/leaderboard'),
+                now = JSON.stringify(nl.board),
+                x = $('#lbx');
+              if (g === gen && x && now !== shown) {
+                shown = now;
+                x.className = 'still';
+                x.innerHTML = lbHtml(nl);
+              }
+            } catch {}
+          }, 5000);
+          $('#cp').onclick = () => {
+            navigator.clipboard?.writeText(link);
+            $('#lk').select();
+            toast('Link copied');
+          };
+          const so = $('#so');
+          so &&
+            (so.onclick = async () => {
+              if (
+                await ask('Start over?', 'Your saved progress for this quiz will be deleted.', 'Start over')
+              ) {
+                delete S.prog[r.id];
+                sv();
+                location.hash = '#/play/' + r.id;
+              }
+            });
+        } catch (e) {
+          if (g !== gen) return;
+          v.innerHTML = `<div class="card"><h2>Room not found</h2><p class="mut">${esc(e.message)}</p><a class="btn" href="#/join">Try another code</a></div>`;
+        }
+      }
 
-/* ---------- play (progress is saved in this browser) ---------- */
-S.prog=S.prog||{};S.last=S.last||{};
-let gen=0,leave=null; // gen changes on every page change; leave() pauses the running quiz
-addEventListener('pagehide',()=>leave&&leave());
-addEventListener('visibilitychange',()=>{if(document.hidden&&leave)sv()});
-const ptsFor=(ok,ms,lim)=>ok?Math.round(500+500*(1-ms/lim)):0;
-const total=p=>p.ans.reduce((t,a)=>t+(a.p||0),0);
-async function play(id){
-  const g=gen;let r;try{r=await api('/rooms/'+id)}catch(e){if(g===gen){if(S.prog[id]){toast('Could not load the quiz. Your progress is saved. Reload to try again.',6000)}else location.hash='#/r/'+id}return}
-  if(g!==gen)return;remember(r);const start=()=>{if(g===gen)run(r)};S.name?start():profile(start);
-}
-function run(r){
-  const g=gen,alive=()=>g===gen,n=r.questions.length;
-  let p=S.prog[r.id];
-  if(!p||p.n!==n){p=S.prog[r.id]={n,ans:[],el:0};sv()}
-  else if(p.ans.length<n)toast('Progress restored');
-  const next=()=>{
-    if(!alive())return;
-    const i=p.ans.length;if(i>=n)return finish(r,p);
-    const q=r.questions[i];q.type=q.type||'mcq';const lim=q.time*1000,t0=performance.now()-(p.el||0),mc=q.type==='mcq';let done=false,sel=-1,lt=-1,saved=performance.now();
-    v.innerHTML=`<div class="game"><div class="gtop"><span>${i+1} / ${n}</span><span id="pp">${total(p)} pts</span></div><div class="bar"><i id="tb"></i></div><div class="card qq">${esc(q.q)}</div>${q.type==='id'?'':`<div class="opts">${q.options.map((o,k)=>`<button class="opt o${mc?k:[3,0][k]}${mc?'':' tfb'}" data-k="${k}">${mc?`<s>${'▲◆●■'[k]}</s>`:''}${esc(o)}</button>`).join('')}</div>`}<div id="tx"></div></div>`;
-    const typed=()=>($('#ti')||{}).value||'';
-    const keep=()=>{p.el=Math.min(performance.now()-t0,lim);if($('#ti'))p.txt=typed();sv()};
-    const box=ph=>{$('#tx').innerHTML=`<div class="tbox"><input id="ti" maxlength="100" placeholder="${ph}" autocomplete="off" value="${esc(p.txt||'')}"><button class="btn" id="tg">Submit</button></div>`;const ti=$('#ti');ti.focus();ti.oninput=keep;$('#tg').onclick=()=>pick(sel,typed());ti.onkeydown=e=>{if(e.key==='Enter')pick(sel,typed())}};
-    const chooseFalse=()=>{sel=1;p.f=true;$$('.opt').forEach(x=>{x.disabled=true;x.classList.toggle('fade',+x.dataset.k!==1)});box('Type the correct word or phrase');keep()};
-    if(q.type==='id')box('Type your answer');
-    const tb=$('#tb'),iv=setInterval(()=>{const now=performance.now(),left=lim-(now-t0);tb.style.width=Math.max(0,left/lim*100)+'%';const s=Math.ceil(left/1000);if(left<5000&&s!==lt&&left>0){lt=s;sfx.tick()}if(now-saved>500){saved=now;keep()}if(left<=0)pick(sel,typed())},80);
-    leave=()=>{keep();clearInterval(iv);leave=null};
-    $$('.opt').forEach(b=>b.onclick=()=>{const k=+b.dataset.k;q.type==='mtf'&&k===1?chooseFalse():pick(k)});
-    if(q.type==='mtf'&&p.f)chooseFalse();
-    async function pick(k,text=''){
-      if(done)return;done=true;clearInterval(iv);leave=null;const ms=Math.min(performance.now()-t0,lim);
-      // lock the answer in before anything else, so a reload cannot change it
-      const a={choice:k,text,ms};p.ans.push(a);p.el=0;delete p.txt;delete p.f;sv();
-      $$('.opt').forEach(b=>b.disabled=true);const ti=$('#ti');if(ti)ti.disabled=$('#tg').disabled=true;
-      let c={ok:false,correct:-1,answers:[]};try{c=await api(`/rooms/${r.id}/check`,{i,choice:k,text});a.p=ptsFor(c.ok,ms,lim);sv()}catch{}
-      if(!alive())return;
-      $$('.opt').forEach(b=>{const bk=+b.dataset.k;b.classList.remove('fade');if(bk===c.correct)b.classList.add('right');else if(bk===k)b.classList.add('wrong');else b.classList.add('fade')});
-      if(q.type==='mtf'&&!c.ok&&k===c.correct){const b=$(`.opt[data-k="${k}"]`);b.classList.remove('right');b.classList.add('wrong')}
-      const rv=c.answers&&c.answers[0];
-      if(!c.ok&&rv)$('#tx').innerHTML=`<div class="card reveal">${q.type==='mtf'?'Correct: <b>False</b> — ':'Answer: '}<b>${esc(rv)}</b></div>`;
-      const pt=a.p||0;$('#pp').textContent=total(p)+' pts';
-      const f=document.createElement('div');f.className='float'+(c.ok?'':' bad');f.textContent=c.ok?'+'+pt:(ms>=lim?"Time's up":'Wrong');document.body.appendChild(f);setTimeout(()=>f.remove(),1300);
-      c.ok?sfx.ok():sfx.no();setTimeout(next,!c.ok&&rv?2600:1700)}
-  };
-  next();
-}
-const sending={};
-async function finish(r,p){
-  const g=gen,id=r.id;
-  v.innerHTML=`<div class="card res"><h2>Calculating score…</h2></div>`;
-  try{
-    sending[id]=sending[id]||api(`/rooms/${id}/submit`,{name:S.name,avatar:S.avatar,answers:p.ans}).then(res=>{delete S.prog[id];S.last[id]=res;sv();return res}).finally(()=>delete sending[id]);
-    await sending[id];
-    if(g!==gen)return;
-    history.replaceState(null,'','#/result/'+id);result(id,true);
-  }catch(e){if(g!==gen)return;
-    v.innerHTML=`<div class="card res"><h2>Score not sent yet</h2><p class="mut">${esc(e.message)}. Your answers are saved.</p><button class="btn" id="rt">Try again</button></div>`;
-    $('#rt').onclick=()=>finish(r,p)}
-}
-async function result(id,fresh){
-  const g=gen,res=S.last[id];if(!res)return location.hash='#/r/'+id;
-  let rank='–';try{const l=await api(`/rooms/${id}/leaderboard`);rank=l.board.findIndex(x=>x.name.toLowerCase()===res.name.toLowerCase())+1||'–'}catch{}
-  if(g!==gen)return;
-  v.innerHTML=`<div class="card res"><div style="font-size:3.4rem">${esc(res.avatar||'🙂')}</div><h2>${res.score>=80?'Outstanding!':res.score>=50?'Nice run!':'Keep going!'}</h2><div class="big grad" id="bp">${res.points}</div><div class="mut">points</div><div class="stats"><div><b>${res.correct}/${res.total}</b>correct</div><div><b>${res.score}%</b>quiz score</div><div><b>#${rank}</b>your best rank</div></div><div class="row" style="justify-content:center"><a class="btn" href="#/play/${id}">↻ Play again</a><a class="btn ghost" href="#/r/${id}">View leaderboard</a></div></div>`;
-  if(fresh){countUp($('#bp'),res.points);res.score>=50?(sfx.win(),confetti()):sfx.no()}
-}
+      // Quiz progress lives in localStorage so a reload or exit does not lose it.
+      S.prog = S.prog || {};
+      S.last = S.last || {};
+      let gen = 0,
+        leave = null; // gen changes on every page change; leave() pauses the running quiz
+      addEventListener('pagehide', () => leave && leave());
+      addEventListener('visibilitychange', () => {
+        if (document.hidden && leave) sv();
+      });
+      const ptsFor = (ok, ms, lim) => (ok ? Math.round(500 + 500 * (1 - ms / lim)) : 0);
+      const total = p => p.ans.reduce((t, a) => t + (a.p || 0), 0);
+      async function play(id) {
+        const g = gen;
+        let r;
+        try {
+          r = await api('/rooms/' + id);
+        } catch (e) {
+          if (g === gen) {
+            if (S.prog[id]) {
+              toast('Could not load the quiz. Your progress is saved. Reload to try again.', 6000);
+            } else location.hash = '#/r/' + id;
+          }
+          return;
+        }
+        if (g !== gen) return;
+        remember(r);
+        const start = () => {
+          if (g === gen) run(r);
+        };
+        S.name ? start() : profile(start);
+      }
+      function run(r) {
+        const g = gen,
+          alive = () => g === gen,
+          n = r.questions.length;
+        let p = S.prog[r.id];
+        if (!p || p.n !== n) {
+          p = S.prog[r.id] = { n, ans: [], el: 0 };
+          sv();
+        } else if (p.ans.length < n) toast('Progress restored');
+        if (p.ans.length < n)
+          api(`/rooms/${r.id}/progress`, { name: S.name, avatar: S.avatar, answers: p.ans }).catch(() => {}); // join the live leaderboard
+        const next = () => {
+          if (!alive()) return;
+          const i = p.ans.length;
+          if (i >= n) return finish(r, p);
+          const q = r.questions[i];
+          q.type = q.type || 'mcq';
+          const lim = q.time * 1000,
+            t0 = performance.now() - (p.el || 0),
+            mc = q.type === 'mcq';
+          let done = false,
+            sel = -1,
+            lt = -1,
+            saved = performance.now();
+          v.innerHTML = `<div class="game"><div class="gtop"><span>${i + 1} / ${n}</span><span id="pp">${total(p)} pts</span></div><div class="bar"><i id="tb"></i></div><div class="card qq">${esc(q.q)}</div>${q.type === 'id' ? '' : `<div class="opts">${q.options.map((o, k) => `<button class="opt o${mc ? k : [3, 0][k]}${mc ? '' : ' tfb'}" data-k="${k}">${mc ? `<s>${'▲◆●■'[k]}</s>` : ''}${esc(o)}</button>`).join('')}</div>`}<div id="tx"></div></div>`;
+          const typed = () => ($('#ti') || {}).value || '';
+          const keep = () => {
+            p.el = Math.min(performance.now() - t0, lim);
+            if ($('#ti')) p.txt = typed();
+            sv();
+          };
+          const box = ph => {
+            $('#tx').innerHTML =
+              `<div class="tbox"><input id="ti" maxlength="100" placeholder="${ph}" autocomplete="off" value="${esc(p.txt || '')}"><button class="btn" id="tg">Submit</button></div>`;
+            const ti = $('#ti');
+            ti.focus();
+            ti.oninput = keep;
+            $('#tg').onclick = () => pick(sel, typed());
+            ti.onkeydown = e => {
+              if (e.key === 'Enter') pick(sel, typed());
+            };
+          };
+          const chooseFalse = () => {
+            sel = 1;
+            p.f = true;
+            $$('.opt').forEach(x => {
+              x.disabled = true;
+              x.classList.toggle('fade', +x.dataset.k !== 1);
+            });
+            box('Type the correct word or phrase');
+            keep();
+          };
+          if (q.type === 'id') box('Type your answer');
+          const tb = $('#tb'),
+            iv = setInterval(() => {
+              const now = performance.now(),
+                left = lim - (now - t0);
+              tb.style.width = Math.max(0, (left / lim) * 100) + '%';
+              const s = Math.ceil(left / 1000);
+              if (left < 5000 && s !== lt && left > 0) {
+                lt = s;
+                sfx.tick();
+              }
+              if (now - saved > 500) {
+                saved = now;
+                keep();
+              }
+              if (left <= 0) pick(sel, typed());
+            }, 80);
+          leave = () => {
+            keep();
+            clearInterval(iv);
+            leave = null;
+          };
+          $$('.opt').forEach(
+            b =>
+              (b.onclick = () => {
+                const k = +b.dataset.k;
+                q.type === 'mtf' && k === 1 ? chooseFalse() : pick(k);
+              }),
+          );
+          if (q.type === 'mtf' && p.f) chooseFalse();
+          async function pick(k, text = '') {
+            if (done) return;
+            done = true;
+            clearInterval(iv);
+            leave = null;
+            const ms = Math.min(performance.now() - t0, lim);
+            // lock the answer in before anything else, so a reload cannot change it
+            const a = { choice: k, text, ms };
+            p.ans.push(a);
+            p.el = 0;
+            delete p.txt;
+            delete p.f;
+            sv();
+            $$('.opt').forEach(b => (b.disabled = true));
+            const ti = $('#ti');
+            if (ti) ti.disabled = $('#tg').disabled = true;
+            let c = { ok: false, correct: -1, answers: [] };
+            try {
+              c = await api(`/rooms/${r.id}/check`, {
+                i,
+                choice: k,
+                text,
+                name: S.name,
+                avatar: S.avatar,
+                answers: p.ans,
+              });
+              a.p = ptsFor(c.ok, ms, lim);
+              sv();
+            } catch {}
+            if (!alive()) return;
+            $$('.opt').forEach(b => {
+              const bk = +b.dataset.k;
+              b.classList.remove('fade');
+              if (bk === c.correct) b.classList.add('right');
+              else if (bk === k) b.classList.add('wrong');
+              else b.classList.add('fade');
+            });
+            if (q.type === 'mtf' && !c.ok && k === c.correct) {
+              const b = $(`.opt[data-k="${k}"]`);
+              b.classList.remove('right');
+              b.classList.add('wrong');
+            }
+            const rv = c.answers && c.answers[0];
+            if (!c.ok && rv)
+              $('#tx').innerHTML =
+                `<div class="card reveal">${q.type === 'mtf' ? 'Correct: <b>False</b> — ' : 'Answer: '}<b>${esc(rv)}</b></div>`;
+            const pt = a.p || 0;
+            $('#pp').textContent = total(p) + ' pts';
+            const f = document.createElement('div');
+            f.className = 'float' + (c.ok ? '' : ' bad');
+            f.textContent = c.ok ? '+' + pt : ms >= lim ? "Time's up" : 'Wrong';
+            document.body.appendChild(f);
+            setTimeout(() => f.remove(), 1300);
+            c.ok ? sfx.ok() : sfx.no();
+            setTimeout(next, !c.ok && rv ? 2600 : 1700);
+          }
+        };
+        next();
+      }
+      const sending = {};
+      async function finish(r, p) {
+        const g = gen,
+          id = r.id;
+        v.innerHTML = `<div class="card res"><h2>Saving your score…</h2></div>`;
+        try {
+          sending[id] =
+            sending[id] ||
+            api(`/rooms/${id}/submit`, { name: S.name, avatar: S.avatar, answers: p.ans })
+              .then(res => {
+                delete S.prog[id];
+                S.last[id] = res;
+                sv();
+                return res;
+              })
+              .finally(() => delete sending[id]);
+          await sending[id];
+          if (g !== gen) return;
+          history.replaceState(null, '', '#/result/' + id);
+          result(id, true);
+        } catch (e) {
+          if (g !== gen) return;
+          v.innerHTML = `<div class="card res"><h2>Score not sent yet</h2><p class="mut">${esc(e.message)}. Your answers are saved.</p><button class="btn" id="rt">Try again</button></div>`;
+          $('#rt').onclick = () => finish(r, p);
+        }
+      }
+      async function result(id, fresh) {
+        const g = gen,
+          res = S.last[id];
+        if (!res) return (location.hash = '#/r/' + id);
+        let rank = '–';
+        try {
+          const l = await api(`/rooms/${id}/leaderboard`);
+          rank = l.board.findIndex(x => x.name.toLowerCase() === res.name.toLowerCase()) + 1 || '–';
+        } catch {}
+        if (g !== gen) return;
+        v.innerHTML = `<div class="card res"><div>${badge(res.name, res.avatar)}</div><h2>${res.score >= 80 ? 'Great work' : res.score >= 50 ? 'Good effort' : 'Try another round'}</h2><div class="big grad" id="bp">${res.points}</div><div class="mut">points</div><div class="stats"><div><b>${res.correct}/${res.total}</b>correct</div><div><b>${res.score}%</b>quiz score</div><div><b>#${rank}</b>your best rank</div></div><div class="row" style="justify-content:center"><a class="btn" href="#/play/${id}">${svg(IC.redo)} Play again</a><a class="btn ghost" href="#/r/${id}">View leaderboard</a></div></div>`;
+        if (fresh) {
+          countUp($('#bp'), res.points);
+          res.score >= 50 ? (sfx.win(), confetti()) : sfx.no();
+        }
+      }
 
-/* ---------- router ---------- */
-function route(){
-  leave&&leave();gen++;$$('.modal,.float').forEach(x=>x.remove());
-  const[p,a]=location.hash.slice(2).split('/');v.dataset.id=(a||'').toUpperCase();scrollTo(0,0);
-  $$('#nav a').forEach(x=>x.classList.toggle('on',x.dataset.r===(p||'')||(p==='r'&&x.dataset.r==='mine')));
-  ({'':home,create,join,mine}[p]||(p==='r'?()=>room(v.dataset.id):p==='play'?()=>play(v.dataset.id):p==='result'?()=>result(v.dataset.id):home))();
-}
-addEventListener('hashchange',route);chrome();route();
-</script>
-</body>
+      function route() {
+        leave && leave();
+        gen++;
+        $$('.modal,.float').forEach(x => x.remove());
+        const [p, a] = location.hash.slice(2).split('/');
+        v.dataset.id = (a || '').toUpperCase();
+        scrollTo(0, 0);
+        $$('#nav a').forEach(x =>
+          x.classList.toggle('on', x.dataset.r === (p || '') || (p === 'r' && x.dataset.r === 'mine')),
+        );
+        (
+          ({ '': home, create, join, mine })[p] ||
+          (p === 'r'
+            ? () => room(v.dataset.id)
+            : p === 'play'
+              ? () => play(v.dataset.id)
+              : p === 'result'
+                ? () => result(v.dataset.id)
+                : home)
+        )();
+      }
+      addEventListener('hashchange', route);
+      chrome();
+      route();
+    </script>
+  </body>
 </html>

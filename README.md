@@ -9,8 +9,9 @@ A web app for self-paced quiz rooms. Create a quiz, share the room link, and pla
 - Import questions from a text-based PDF, then review and edit them
 - Time limit per question, with more points for faster correct answers
 - Quiz progress is saved in the browser, so a reload or exit does not lose it
+- Live leaderboard that shows how many items each player has answered, even before they finish
 - Player nickname and avatar
-- Light and dark themes, with sound effects
+- Light and dark mode, with optional sounds
 
 ## Built with
 
