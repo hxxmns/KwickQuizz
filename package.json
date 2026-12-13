@@ -1,0 +1,9 @@
+{
+  "name": "quizverse",
+  "version": "1.0.0",
+  "description": "Async Kahoot-style quiz rooms with points and leaderboards",
+  "main": "server.js",
+  "scripts": { "start": "node server.js" },
+  "dependencies": { "express": "^4.19.2" },
+  "engines": { "node": ">=18" }
+}
