@@ -206,7 +206,7 @@ input,select{border-width:2px}input:focus,select:focus{border-color:var(--c);box
             : undefined,
         );
         const j = await r.json().catch(() => ({}));
-        if (!r.ok) throw Error(j.error || 'Something went wrong. Please try again.');
+        if (!r.ok) throw Object.assign(Error(j.error || 'Something went wrong. Please try again.'), { status: r.status });
         return j;
       };
       const svg = (d, cls = '') => `<svg class="ic ${cls}" viewBox="0 0 24 24" aria-hidden="true">${d}</svg>`;
@@ -316,6 +316,10 @@ const badge = (name, av) => {
       } catch {}
       S.mine = S.mine || [];
       const sv = () => (localStorage.qv = JSON.stringify(S));
+      S.keys = S.keys || {}; // host keys for rooms made in this browser
+      S.drafts = S.drafts || {};
+      // Another tab may have saved; take its data so this tab does not overwrite it with an old copy.
+      addEventListener('storage', e => e.key === 'qv' && e.newValue && Object.assign(S, JSON.parse(e.newValue)));
       const v = $('#v');
       const toast = (m, ms = 2600) => {
         const t = $('#toast');
@@ -853,7 +857,7 @@ const badge = (name, av) => {
       const qblock = (d = {}) => {
         d = { type: 'mcq', q: '', time: 20, correct: 0, options: [], answers: [], ...d };
         const n = ++uid;
-        return `<details class="qc${d.miss ? ' miss' : ''}" data-n="${n}"${d.open ? ' open' : ''}><summary><span class="qno"></span><span class="bdg">${TYPES[d.type]}</span><span class="qs">${esc(d.q) || 'New question'}</span><button type="button" class="btn ghost sm x" title="Remove">${svg(IC.x)}</button></summary><div class="qb"><div class="qh row"><select class="qy">${Object.entries(
+        return `<details data-qid="${esc(d.id || '')}" class="qc${d.miss ? ' miss' : ''}" data-n="${n}"${d.open ? ' open' : ''}><summary><span class="qno"></span><span class="bdg">${TYPES[d.type]}</span><span class="qs">${esc(d.q) || 'New question'}</span><button type="button" class="btn ghost sm x" title="Remove">${svg(IC.x)}</button></summary><div class="qb"><div class="qh row"><select class="qy">${Object.entries(
           TYPES,
         )
           .map(([k, t]) => `<option value="${k}"${k === d.type ? ' selected' : ''}>${t}</option>`)
@@ -864,7 +868,7 @@ const badge = (name, av) => {
       const readQ = c => {
         const type = $('.qy', c).value,
           q = $('.qi', c).value.trim(),
-          o = { type, q, time: +$('.qt', c).value };
+          o = { id: c.dataset.qid, type, q, time: +$('.qt', c).value };
         const rc = $('input[type=radio]:checked', c),
           cor = rc ? +rc.value : -1;
         if (!q) return [o, 'needs question text.'];
@@ -889,7 +893,31 @@ const badge = (name, av) => {
         }
         return [o];
       };
-      function create() {
+      // Everything in a card, finished or not, for the saved draft.
+      const rawQ = c => ({
+        id: c.dataset.qid,
+        type: $('.qy', c).value,
+        q: $('.qi', c).value,
+        time: +$('.qt', c).value,
+        correct: +($('input[type=radio]:checked', c) || { value: -1 }).value,
+        options: $$('.ov', c).map(e => e.value),
+        answers: splitA(($('.ia', c) || $('.ma', c) || { value: '' }).value),
+        open: c.open,
+      });
+      async function create(editId) {
+        const g = gen,
+          slot = editId || 'new';
+        let src = S.drafts[slot];
+        const restored = !!src;
+        if (editId && !src) {
+          try {
+            src = await api(`/rooms/${editId}/source`, { key: S.keys[editId] || '' });
+          } catch (e) {
+            toast(e.message);
+            return (location.hash = '#/r/' + editId);
+          }
+          if (g !== gen) return;
+        }
         v.innerHTML = `<h2>Create a quiz room</h2><div class="card"><label class="f">Quiz title<input id="ct" maxlength="80" placeholder="Webdev Quiz"></label><label class="f" style="margin:0">Host name<input id="ch" maxlength="20" value="${esc(S.name || '')}" placeholder="Juan Ponce Enrile"></label></div>
   <div class="card"><h3>Import from PDF</h3><p class="mut" style="margin-top:0">Upload a text-based PDF. Multiple choice, true/false, modified true/false and identification are detected. Questions appear in the panel below for you to review and edit.</p><label class="btn ghost sm" style="cursor:pointer">${svg(IC.file)} Choose PDF<input type="file" id="pf" accept="application/pdf,.pdf" hidden></label><details class="mut" style="margin-top:14px"><summary style="cursor:pointer">Expected PDF format</summary><pre class="fmt">Multiple Choice
 1. What is the capital of France?
@@ -919,11 +947,38 @@ Answer: Jupiter | Jupiter planet</pre><div>Put a section title (like "Identifica
     )}</select><button class="btn ghost sm" id="aq">${svg(IC.plus)} Add question</button><button class="btn ghost sm" id="ca">Clear</button></div></div><div class="qpanel" id="create-list"></div></div><button class="btn" id="cs">Create room</button>`;
         const L = $('#create-list'),
           upd = () => ($('#qn').textContent = $$('.qc', L).length);
-        L.insertAdjacentHTML('beforeend', qblock({ open: true }));
+        (src ? src.questions : [{ open: true }]).forEach(d => L.insertAdjacentHTML('beforeend', qblock(d)));
         upd();
+        if (src) {
+          $('#ct').value = src.title;
+          $('#ch').value = src.host;
+        }
+        const keep = () => {
+          if (!L.isConnected) return;
+          S.drafts[slot] = { rev: src && src.rev, title: $('#ct').value, host: $('#ch').value, questions: $$('.qc', L).map(rawQ) };
+          sv();
+        };
+        v.oninput = v.onchange = keep;
+        leave = keep;
+        if (editId) {
+          $('h2', v).textContent = 'Edit quiz';
+          $('#cs').textContent = 'Save changes';
+        }
+        if (restored) {
+          toast('Your unsaved work was restored');
+          $('#cs').insertAdjacentHTML('afterend', ' <button class="btn ghost" id="dd">Discard draft</button>');
+          $('#dd').onclick = async () => {
+            if (!(await ask('Discard draft?', 'Your unsaved changes will be deleted.', 'Discard'))) return;
+            delete S.drafts[slot];
+            sv();
+            leave = null;
+            route();
+          };
+        }
         $('#aq').onclick = () => {
           L.insertAdjacentHTML('beforeend', qblock({ type: $('#nt').value, open: true }));
           upd();
+          keep();
           L.scrollTop = L.scrollHeight;
           [...$$('.qi', L)].pop().focus();
         };
@@ -934,6 +989,7 @@ Answer: Jupiter | Jupiter planet</pre><div>Put a section title (like "Identifica
           ) {
             L.innerHTML = '';
             upd();
+            keep();
           }
         };
         L.onclick = e => {
@@ -942,6 +998,7 @@ Answer: Jupiter | Jupiter planet</pre><div>Put a section title (like "Identifica
             e.preventDefault();
             x.closest('.qc').remove();
             upd();
+            keep();
           }
         };
         L.oninput = e => {
@@ -971,6 +1028,7 @@ Answer: Jupiter | Jupiter planet</pre><div>Put a section title (like "Identifica
             const start = $$('.qc', L).length;
             qs.forEach(d => L.insertAdjacentHTML('beforeend', qblock({ ...d, open: d.miss })));
             upd();
+            setTimeout(keep);
             if (!$('#ct').value.trim())
               $('#ct').value = f.name
                 .replace(/\.pdf$/i, '')
@@ -1004,23 +1062,25 @@ Answer: Jupiter | Jupiter planet</pre><div>Put a section title (like "Identifica
             }
             questions.push(o);
           }
+          const body = { title: $('#ct').value, host: $('#ch').value, questions };
+          if (editId) {
+            if (!(await ask('Save changes?', 'Scores of everyone who already played will be rechecked.', 'Save'))) return;
+            Object.assign(body, { key: S.keys[editId], rev: src.rev });
+          }
+          const btn = $('#cs');
+          btn.disabled = true;
           try {
-            const r = await api('/rooms', { title: $('#ct').value, host: $('#ch').value, questions });
-            const chk = await api('/rooms/' + r.id);
-            if (
-              chk.questions.length !== questions.length ||
-              chk.questions.some((x, i) => x.type !== questions[i].type)
-            )
-              return toast(
-                'Your server is outdated and dropped some questions. Replace server.js with the latest version, restart it, then create the room again.',
-                10000,
-              );
-            remember({ id: r.id, title: $('#ct').value });
+            const r = await api(editId ? `/rooms/${editId}/edit` : '/rooms', body);
+            if (r.key) S.keys[r.id] = r.key;
+            delete S.drafts[slot];
+            leave = null;
+            v.oninput = v.onchange = null;
+            remember({ id: r.id, title: body.title });
             sfx.win();
-            confetti();
             location.hash = '#/r/' + r.id;
           } catch (e) {
-            toast(e.message);
+            btn.disabled = false;
+            toast(e.message, 6000);
           }
         };
       }
@@ -1036,7 +1096,7 @@ Answer: Jupiter | Jupiter planet</pre><div>Put a section title (like "Identifica
           if (g !== gen) return;
           remember(r);
           const link = location.origin + location.pathname + '#/r/' + r.id;
-          v.innerHTML = `<div class="card"><div class="mut">Hosted by ${esc(r.host)} · ${r.questions.length} questions · ${l.plays} plays</div><h1 style="font-size:clamp(1.6rem,5vw,2.4rem);margin:8px 0">${esc(r.title)}</h1><div class="code">${r.id}</div><div class="link" style="margin:14px 0"><input readonly id="lk" value="${esc(link)}"><button class="btn ghost sm" id="cp">Copy link</button></div><div class="row"><a class="btn" href="#/play/${r.id}">${S.prog[r.id] ? `${svg(IC.play)} Resume (${S.prog[r.id].ans.length} of ${r.questions.length} answered)` : `${svg(IC.play)} Play now`}</a>${S.prog[r.id] ? '<button class="btn ghost" id="so">Start over</button>' : ''}</div></div><div class="card"><h2>${svg(IC.trophy)} Live leaderboard</h2><div id="lbx">${lbHtml(l)}</div></div>`;
+          v.innerHTML = `<div class="card"><div class="mut">Hosted by ${esc(r.host)} · ${r.questions.length} questions · ${l.plays} plays</div><h1 style="font-size:clamp(1.6rem,5vw,2.4rem);margin:8px 0">${esc(r.title)}</h1><div class="code">${r.id}</div><div class="link" style="margin:14px 0"><input readonly id="lk" value="${esc(link)}"><button class="btn ghost sm" id="cp">Copy link</button></div><div class="row"><a class="btn" href="#/play/${r.id}">${S.prog[r.id] ? `${svg(IC.play)} Resume (${S.prog[r.id].ans.length} of ${r.questions.length} answered)` : `${svg(IC.play)} Play now`}</a>${S.prog[r.id] ? '<button class="btn ghost" id="so">Start over</button>' : ''}${S.keys[r.id] ? `<a class="btn ghost" href="#/edit/${r.id}">Edit quiz</a><button class="btn ghost" id="hl">Copy host link</button>` : ''}</div></div><div class="card"><h2>${svg(IC.trophy)} Live leaderboard</h2><div id="lbx">${lbHtml(l)}</div></div>`;
           let shown = JSON.stringify(l.board);
           const poll = setInterval(async () => {
             if (g !== gen) return clearInterval(poll);
@@ -1057,6 +1117,12 @@ Answer: Jupiter | Jupiter planet</pre><div>Put a section title (like "Identifica
             $('#lk').select();
             toast('Link copied');
           };
+          const hl = $('#hl');
+          hl &&
+            (hl.onclick = () => {
+              navigator.clipboard?.writeText(`${location.origin}${location.pathname}#/edit/${r.id}/${S.keys[r.id]}`);
+              toast('Host link copied. Anyone with it can edit, so keep it private.', 5000);
+            });
           const so = $('#so');
           so &&
             (so.onclick = async () => {
@@ -1110,18 +1176,34 @@ Answer: Jupiter | Jupiter planet</pre><div>Put a section title (like "Identifica
           alive = () => g === gen,
           n = r.questions.length;
         let p = S.prog[r.id];
-        if (!p || p.n !== n) {
-          p = S.prog[r.id] = { n, ans: [], el: 0 };
-          sv();
-        } else if (p.ans.length < n) toast('Progress restored');
-        if (p.ans.length < n)
+        if (!p) p = S.prog[r.id] = { ans: [], el: 0 };
+        else toast(p.rev && p.rev !== r.rev ? 'The host updated this quiz' : 'Progress restored');
+        p.run = p.run || Date.now().toString(36) + Math.random().toString(36).slice(2);
+        // Progress saved by the previous version has no question ids yet.
+        p.ans.forEach((a, i) => {
+          const q = r.questions[i];
+          if (!a.qid && q) Object.assign(a, { qid: q.id, t: q.type, pick: q.options[a.choice] || '', n: q.options.length });
+        });
+        p.ans = p.ans.filter(a => r.questions.some(q => q.id === a.qid && q.type === a.t));
+        p.rev = r.rev;
+        sv();
+        const todo = () => r.questions.findIndex(q => !p.ans.some(a => a.qid === q.id));
+        const reload = () => {
+          toast('The host updated this quiz', 4000);
+          play(r.id);
+        };
+        if (todo() >= 0)
           api(`/rooms/${r.id}/progress`, { name: S.name, avatar: S.avatar, answers: p.ans }).catch(() => {}); // join the live leaderboard
         const next = () => {
           if (!alive()) return;
-          const i = p.ans.length;
-          if (i >= n) return finish(r, p);
+          const i = todo();
+          if (i < 0) return finish(r, p);
           const q = r.questions[i];
-          q.type = q.type || 'mcq';
+          if (p.cur !== q.id) {
+            Object.assign(p, { cur: q.id, el: 0 });
+            delete p.txt;
+            delete p.f;
+          }
           const lim = q.time * 1000,
             t0 = performance.now() - (p.el || 0),
             mc = q.type === 'mcq';
@@ -1129,7 +1211,7 @@ Answer: Jupiter | Jupiter planet</pre><div>Put a section title (like "Identifica
             sel = -1,
             lt = -1,
             saved = performance.now();
-          v.innerHTML = `<div class="game"><div class="gtop"><span>${i + 1} / ${n}</span><span id="pp">${total(p)} pts</span></div><div class="bar"><i id="tb"></i></div><div class="card qq">${esc(q.q)}</div>${q.type === 'id' ? '' : `<div class="opts">${q.options.map((o, k) => `<button class="opt o${mc ? k : [3, 0][k]}${mc ? '' : ' tfb'}" data-k="${k}">${mc ? `<s>${'▲◆●■'[k]}</s>` : ''}${esc(o)}</button>`).join('')}</div>`}<div id="tx"></div></div>`;
+          v.innerHTML = `<div class="game"><div class="gtop"><span>${i + 1} / ${n}</span><span id="pp">${p.pts || 0} pts</span></div><div class="bar"><i id="tb"></i></div><div class="card qq">${esc(q.q)}</div>${q.type === 'id' ? '' : `<div class="opts">${q.options.map((o, k) => `<button class="opt o${mc ? k : [3, 0][k]}${mc ? '' : ' tfb'}" data-k="${k}">${mc ? `<s>${'▲◆●■'[k]}</s>` : ''}${esc(o)}</button>`).join('')}</div>`}<div id="tx"></div></div>`;
           const typed = () => ($('#ti') || {}).value || '';
           const keep = () => {
             p.el = Math.min(performance.now() - t0, lim);
@@ -1194,7 +1276,7 @@ Answer: Jupiter | Jupiter planet</pre><div>Put a section title (like "Identifica
             leave = null;
             const ms = Math.min(performance.now() - t0, lim);
             // lock the answer in before anything else, so a reload cannot change it
-            const a = { choice: k, text, ms };
+            const a = { qid: q.id, t: q.type, choice: k, text, ms, pick: (q.options || [])[k] || '', n: (q.options || []).length };
             p.ans.push(a);
             p.el = 0;
             delete p.txt;
@@ -1206,16 +1288,23 @@ Answer: Jupiter | Jupiter planet</pre><div>Put a section title (like "Identifica
             let c = { ok: false, correct: -1, answers: [] };
             try {
               c = await api(`/rooms/${r.id}/check`, {
-                i,
-                choice: k,
-                text,
+                qid: q.id,
+                rev: p.rev,
+                run: p.run,
                 name: S.name,
                 avatar: S.avatar,
                 answers: p.ans,
               });
               a.p = ptsFor(c.ok, ms, lim);
+              p.pts = c.points;
               sv();
-            } catch {}
+            } catch (e) {
+              if (e.status === 409 && alive()) {
+                p.ans.pop(); // let them answer the updated question
+                sv();
+                return reload();
+              }
+            }
             if (!alive()) return;
             $$('.opt').forEach(b => {
               const bk = +b.dataset.k;
@@ -1234,7 +1323,7 @@ Answer: Jupiter | Jupiter planet</pre><div>Put a section title (like "Identifica
               $('#tx').innerHTML =
                 `<div class="card reveal">${q.type === 'mtf' ? 'Correct: <b>False</b> — ' : 'Answer: '}<b>${esc(rv)}</b></div>`;
             const pt = a.p || 0;
-            $('#pp').textContent = total(p) + ' pts';
+            $('#pp').textContent = (p.pts || 0) + ' pts';
             const f = document.createElement('div');
             f.className = 'float' + (c.ok ? '' : ' bad');
             f.textContent = c.ok ? '+' + pt : ms >= lim ? "Time's up" : 'Wrong';
@@ -1254,7 +1343,7 @@ Answer: Jupiter | Jupiter planet</pre><div>Put a section title (like "Identifica
         try {
           sending[id] =
             sending[id] ||
-            api(`/rooms/${id}/submit`, { name: S.name, avatar: S.avatar, answers: p.ans })
+            api(`/rooms/${id}/submit`, { name: S.name, avatar: S.avatar, answers: p.ans, rev: p.rev, run: p.run })
               .then(res => {
                 delete S.prog[id];
                 S.last[id] = res;
@@ -1268,17 +1357,22 @@ Answer: Jupiter | Jupiter planet</pre><div>Put a section title (like "Identifica
           result(id, true);
         } catch (e) {
           if (g !== gen) return;
+          if (e.status === 409) return play(id);
           v.innerHTML = `<div class="card res"><h2>Score not sent yet</h2><p class="mut">${esc(e.message)}. Your answers are saved.</p><button class="btn" id="rt">Try again</button></div>`;
           $('#rt').onclick = () => finish(r, p);
         }
       }
       async function result(id, fresh) {
-        const g = gen,
-          res = S.last[id];
+        const g = gen;
+        let res = S.last[id];
         if (!res) return (location.hash = '#/r/' + id);
         let rank = '–';
         try {
-          const l = await api(`/rooms/${id}/leaderboard`);
+          const l = await api(`/rooms/${id}/leaderboard?aid=${res.aid || ''}`);
+          if (l.mine) {
+            res = S.last[id] = l.mine; // rechecked against the current answer key
+            sv();
+          }
           rank = l.board.findIndex(x => x.name.toLowerCase() === res.name.toLowerCase()) + 1 || '–';
         } catch {}
         if (g !== gen) return;
@@ -1291,9 +1385,16 @@ Answer: Jupiter | Jupiter planet</pre><div>Put a section title (like "Identifica
 
       function route() {
         leave && leave();
+        leave = null;
+        v.oninput = v.onchange = null;
         gen++;
         $$('.modal,.float').forEach(x => x.remove());
-        const [p, a] = location.hash.slice(2).split('/');
+        const [p, a, key] = location.hash.slice(2).split('/');
+        if (p === 'edit' && key) {
+          S.keys[a.toUpperCase()] = key;
+          sv();
+          history.replaceState(null, '', '#/edit/' + a); // keep the key out of the address bar
+        }
         v.dataset.id = (a || '').toUpperCase();
         document.body.dataset.p = p || '';
         scrollTo(0, 0);
@@ -1301,7 +1402,7 @@ Answer: Jupiter | Jupiter planet</pre><div>Put a section title (like "Identifica
           x.classList.toggle('on', x.dataset.r === (p || '') || (p === 'r' && x.dataset.r === 'mine')),
         );
         (
-          ({ '': home, create, join, mine })[p] ||
+          ({ '': home, create: () => create(), edit: () => create(v.dataset.id), join, mine })[p] ||
           (p === 'r'
             ? () => room(v.dataset.id)
             : p === 'play'
