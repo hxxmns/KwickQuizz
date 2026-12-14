@@ -754,7 +754,7 @@ const badge = (name, av) => {
               : (q.q = add(q.q, l));
         }
         return qs
-          .slice(0, 50)
+          .slice(0, 100)
           .filter(d => d.q)
           .map(d => {
             // Highlight beats bold text, which beats a bold letter. Only a single mark counts.

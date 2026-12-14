@@ -154,7 +154,7 @@ async function handle(req, db) {
 
   if (!rawId) {
     if (!post) return json({ error: 'Not found' }, 404);
-    const raw = (Array.isArray(b.questions) ? b.questions : []).slice(0, 50);
+    const raw = (Array.isArray(b.questions) ? b.questions : []).slice(0, 100);
     const questions = raw.map(clean),
       bad = questions.findIndex(x => !x);
     if (!str(b.title, 80) || !raw.length)

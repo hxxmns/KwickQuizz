@@ -141,7 +141,7 @@ const saveLive = (r, b) => {
 
 app.post('/api/rooms', (req, res) => {
   const b = req.body || {},
-    raw = (Array.isArray(b.questions) ? b.questions : []).slice(0, 50);
+    raw = (Array.isArray(b.questions) ? b.questions : []).slice(0, 100);
   const questions = raw.map(clean),
     bad = questions.findIndex(x => !x);
   if (!str(b.title, 80) || !raw.length)
