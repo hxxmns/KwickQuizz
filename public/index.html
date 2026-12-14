@@ -528,6 +528,12 @@ const badge = (name, av) => {
         bindJoin();
         $('#jc').focus();
       }
+      // Forget rooms that were deleted, in this browser's lists, progress and saved keys.
+      const forget = ids => {
+        S.mine = S.mine.filter(x => !ids.includes(x.id));
+        [S.keys, S.prog, S.last, S.drafts].forEach(o => o && ids.forEach(i => delete o[i]));
+        sv();
+      };
       // Date of the last visit: no year if it is this year, with the year otherwise.
       const when = t => {
         if (!t) return '';
@@ -549,14 +555,33 @@ const badge = (name, av) => {
           joined = all.filter(r => !S.keys[r.id]);
         const row = (r, host) =>
           `<div class="card" style="display:flex;align-items:center;gap:12px;justify-content:space-between"><a style="flex:1;min-width:0;color:inherit;text-decoration:none" href="#/r/${r.id}"><b>${esc(r.title)}</b>${r.at ? `<div class="mut" style="font-size:.85rem">${when(r.at)}</div>` : ''}</a><span class="code" style="font-size:1rem">${r.id}</span>${host ? `<button class="btn ghost sm del" data-del="${r.id}" aria-label="Delete ${esc(r.title)}">Delete</button>` : ''}</div>`;
-        const sec = (t, list, empty) =>
-          `<h3 style="margin:22px 0 10px">${t}</h3>${list.length ? list.map(r => row(r, t === 'Your Room')).join('') : `<div class="card mut">${empty}</div>`}`;
-        const pick = `<label class="f" style="display:flex;align-items:center;gap:10px;margin:0 0 6px"><span style="white-space:nowrap">Sort by</span><select id="so2" style="margin:0">${[['new', 'Last opened (newest)'], ['old', 'Last opened (oldest)'], ['az', 'Title A to Z'], ['za', 'Title Z to A']].map(([k, t]) => `<option value="${k}"${S.sort === k ? ' selected' : ''}>${t}</option>`).join('')}</select></label>`;
-        v.innerHTML = `<h2>My rooms</h2>${all.length ? pick : ''}${
-          all.length
-            ? sec('Your Room', made, 'You have not created any rooms in this browser.') + sec('Joined', joined, 'You have not joined anyone else’s room yet.')
-            : `<div class="card mut">No rooms yet. Rooms you create or visit show up here.</div><a class="btn" href="#/create">${svg(IC.plus)} Create a room</a>`
-        }`;
+        S.tab = S.tab === 'joined' ? 'joined' : 'made';
+        const isMade = S.tab === 'made', list = isMade ? made : joined;
+        const toggle = `<div class="row" style="margin:0 0 14px;flex-wrap:nowrap" role="group" aria-label="Room type">${[['made', 'Your Room', made.length], ['joined', 'Joined', joined.length]].map(([k, t, n]) => `<button type="button" class="btn sm${S.tab === k ? '' : ' ghost'}" data-tab="${k}" aria-pressed="${S.tab === k}" style="flex:1">${t} (${n})</button>`).join('')}</div>`;
+        const pick = `<label class="f" style="display:flex;align-items:center;gap:10px;margin:0 0 14px"><span style="white-space:nowrap">Sort by</span><select id="so2" style="margin:0">${[['new', 'Last opened (newest)'], ['old', 'Last opened (oldest)'], ['az', 'Title A to Z'], ['za', 'Title Z to A']].map(([k, t]) => `<option value="${k}"${S.sort === k ? ' selected' : ''}>${t}</option>`).join('')}</select></label>`;
+        const empty = isMade
+          ? `<div class="card mut">You have not created any rooms in this browser.</div><a class="btn" href="#/create">${svg(IC.plus)} Create a room</a>`
+          : '<div class="card mut">You have not joined anyone else’s room yet.</div>';
+        v.innerHTML = `<h2>My rooms</h2>${toggle}${list.length ? pick + list.map(r => row(r, isMade)).join('') : empty}`;
+        $$('[data-tab]').forEach(
+          b =>
+            (b.onclick = () => {
+              S.tab = b.dataset.tab;
+              sv();
+              mine();
+            }),
+        );
+        // Ask the server which saved rooms were deleted by their hosts, then drop them from the list.
+        if (S.mine.length) {
+          const g = gen;
+          api('/rooms/exists', { ids: S.mine.map(x => x.id) })
+            .then(({ gone }) => {
+              if (g !== gen || !gone.length) return;
+              forget(gone);
+              mine();
+            })
+            .catch(() => {});
+        }
         const so2 = $('#so2');
         so2 &&
           (so2.onchange = () => {
@@ -574,9 +599,7 @@ const badge = (name, av) => {
               } catch (e) {
                 if (e.status !== 404) return toast(e.message); // already gone: just clean up here
               }
-              S.mine = S.mine.filter(x => x.id !== id);
-              [S.keys, S.prog, S.last, S.drafts].forEach(o => o && delete o[id]);
-              sv();
+              forget([id]);
               toast('Room deleted');
               mine();
             }),
@@ -1202,6 +1225,7 @@ Answer: Jupiter | Jupiter planet</pre><div>Put a section title (like "Identifica
             });
         } catch (e) {
           if (g !== gen) return;
+          if (e.status === 404) forget([id.toUpperCase()]);
           v.innerHTML = `<div class="card"><h2>Room not found</h2><p class="mut">${esc(e.message)}</p><a class="btn" href="#/join">Try another code</a></div>`;
         }
       }
