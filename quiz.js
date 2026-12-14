@@ -102,7 +102,7 @@ const parse = b => {
 const fail = (status, error) => [status, { error }];
 
 async function handle(method, path, query, b, db) {
-  const m = path.match(/^\/api\/rooms(?:\/([^/]+)(?:\/(check|progress|submit|leaderboard|source|edit))?)?\/?$/);
+  const m = path.match(/^\/api\/rooms(?:\/([^/]+)(?:\/(check|progress|submit|leaderboard|source|edit|claim))?)?\/?$/);
   if (!m) return fail(404, 'Not found');
   const [, rawId, action] = m, post = method === 'POST';
 
@@ -124,7 +124,7 @@ async function handle(method, path, query, b, db) {
   const r = withIds(found.room), rev = r.rev || 1;
 
   if (!action && !post) return [200, {
-    id, title: r.title, host: r.host, created: r.created, rev, plays: (await db.attempts(id)).length,
+    id, title: r.title, host: r.host, created: r.created, rev, claimable: !r.key, plays: (await db.attempts(id)).length,
     questions: r.questions.map(q => ({ id: q.id, type: q.type, q: q.q, time: q.time,
       options: q.type === 'tf' || q.type === 'mtf' ? ['True', 'False'] : q.options || [] })),
   }];
@@ -145,6 +145,13 @@ async function handle(method, path, query, b, db) {
     return [200, { board, plays: all.length, mine: mine ? { ...score(r, mine, true), aid: mine.aid } : null }];
   }
   if (!post) return fail(404, 'Not found');
+
+  // Rooms made before host keys existed have no owner. The first person to claim one becomes its host.
+  if (action === 'claim') {
+    if (r.key) return fail(403, 'This quiz already has a host.');
+    const key = rand(32);
+    return (await db.update({ ...r, key: await hash(key) }, found.raw)) ? [200, { key }] : fail(409, 'Someone just claimed this quiz.');
+  }
 
   if (action === 'source' || action === 'edit') {
     if (!r.key || (await hash(str(b.key, 64))) !== r.key) return fail(403, 'Only the host can edit this quiz.');

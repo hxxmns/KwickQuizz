@@ -1096,7 +1096,7 @@ Answer: Jupiter | Jupiter planet</pre><div>Put a section title (like "Identifica
           if (g !== gen) return;
           remember(r);
           const link = location.origin + location.pathname + '#/r/' + r.id;
-          v.innerHTML = `<div class="card"><div class="mut">Hosted by ${esc(r.host)} · ${r.questions.length} questions · ${l.plays} plays</div><h1 style="font-size:clamp(1.6rem,5vw,2.4rem);margin:8px 0">${esc(r.title)}</h1><div class="code">${r.id}</div><div class="link" style="margin:14px 0"><input readonly id="lk" value="${esc(link)}"><button class="btn ghost sm" id="cp">Copy link</button></div><div class="row"><a class="btn" href="#/play/${r.id}">${S.prog[r.id] ? `${svg(IC.play)} Resume (${S.prog[r.id].ans.length} of ${r.questions.length} answered)` : `${svg(IC.play)} Play now`}</a>${S.prog[r.id] ? '<button class="btn ghost" id="so">Start over</button>' : ''}${S.keys[r.id] ? `<a class="btn ghost" href="#/edit/${r.id}">Edit quiz</a><button class="btn ghost" id="hl">Copy host link</button>` : ''}</div></div><div class="card"><h2>${svg(IC.trophy)} Live leaderboard</h2><div id="lbx">${lbHtml(l)}</div></div>`;
+          v.innerHTML = `<div class="card"><div class="mut">Hosted by ${esc(r.host)} · ${r.questions.length} questions · ${l.plays} plays</div><h1 style="font-size:clamp(1.6rem,5vw,2.4rem);margin:8px 0">${esc(r.title)}</h1><div class="code">${r.id}</div><div class="link" style="margin:14px 0"><input readonly id="lk" value="${esc(link)}"><button class="btn ghost sm" id="cp">Copy link</button></div><div class="row"><a class="btn" href="#/play/${r.id}">${S.prog[r.id] ? `${svg(IC.play)} Resume (${S.prog[r.id].ans.length} of ${r.questions.length} answered)` : `${svg(IC.play)} Play now`}</a>${S.prog[r.id] ? '<button class="btn ghost" id="so">Start over</button>' : ''}${S.keys[r.id] ? `<a class="btn ghost" href="#/edit/${r.id}">Edit quiz</a><button class="btn ghost" id="hl">Copy host link</button>` : r.claimable ? '<button class="btn ghost" id="cl">Claim to edit</button>' : ''}</div></div><div class="card"><h2>${svg(IC.trophy)} Live leaderboard</h2><div id="lbx">${lbHtml(l)}</div></div>`;
           let shown = JSON.stringify(l.board);
           const poll = setInterval(async () => {
             if (g !== gen) return clearInterval(poll);
@@ -1122,6 +1122,19 @@ Answer: Jupiter | Jupiter planet</pre><div>Put a section title (like "Identifica
             (hl.onclick = () => {
               navigator.clipboard?.writeText(`${location.origin}${location.pathname}#/edit/${r.id}/${S.keys[r.id]}`);
               toast('Host link copied. Anyone with it can edit, so keep it private.', 5000);
+            });
+          const cl = $('#cl');
+          cl &&
+            (cl.onclick = async () => {
+              if (!(await ask('Claim this quiz?', 'You will become its host and be able to edit it. Only do this if you made this quiz.', 'Claim'))) return;
+              try {
+                S.keys[r.id] = (await api(`/rooms/${r.id}/claim`, {})).key;
+                sv();
+                toast('You can now edit this quiz. Use Copy host link to keep access on other devices.', 5000);
+                route();
+              } catch (e) {
+                toast(e.message);
+              }
             });
           const so = $('#so');
           so &&
