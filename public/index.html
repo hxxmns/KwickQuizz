@@ -37,6 +37,7 @@ h1{font-size:clamp(2rem,6vw,3.6rem);line-height:1.1}h2{font-size:1.5rem}
 .btn{display:inline-flex;align-items:center;gap:8px;border:0;cursor:pointer;font:700 1rem 'Space Grotesk',sans-serif;color:#fff;text-decoration:none;padding:13px 24px;border-radius:16px;background:linear-gradient(135deg,var(--b),var(--c));box-shadow:0 8px 26px color-mix(in srgb,var(--b) 45%,transparent);transition:.2s}
 .btn:hover{transform:translateY(-3px) scale(1.03);box-shadow:0 14px 34px color-mix(in srgb,var(--c) 50%,transparent)}.btn:active{transform:scale(.97)}
 .btn.ghost{background:var(--in);color:var(--tx);box-shadow:inset 0 0 0 1px var(--line)}
+.btn.del{color:#e5484d}
 .btn.sm{padding:8px 14px;border-radius:12px;font-size:.9rem}
 input,select{width:100%;font:500 1rem 'Space Grotesk',sans-serif;color:var(--tx);background:var(--in);border:1px solid var(--line);border-radius:14px;padding:12px 14px;outline:none;transition:.2s}
 input:focus,select:focus{border-color:var(--a);box-shadow:0 0 0 3px color-mix(in srgb,var(--a) 25%,transparent)}
@@ -329,7 +330,7 @@ const badge = (name, av) => {
         t.h = setTimeout(() => t.classList.remove('on'), ms);
       };
       const remember = r => {
-        S.mine = [{ id: r.id, title: r.title }, ...S.mine.filter(x => x.id !== r.id)].slice(0, 30);
+        S.mine = [{ id: r.id, title: r.title, at: Date.now() }, ...S.mine.filter(x => x.id !== r.id)].slice(0, 100);
         sv();
       };
 
@@ -527,8 +528,44 @@ const badge = (name, av) => {
         bindJoin();
         $('#jc').focus();
       }
+      // Date of the last visit: no year if it is this year, with the year otherwise.
+      const when = t => {
+        if (!t) return '';
+        const d = new Date(t), o = { month: 'short', day: 'numeric' };
+        if (d.getFullYear() !== new Date().getFullYear()) o.year = 'numeric';
+        return 'Last opened ' + d.toLocaleDateString(undefined, o);
+      };
       function mine() {
-        v.innerHTML = `<h2>My rooms</h2>${S.mine.length ? S.mine.map(r => `<a class="card" style="display:flex;justify-content:space-between;color:inherit;text-decoration:none" href="#/r/${r.id}"><b>${esc(r.title)}</b><span class="code" style="font-size:1rem">${r.id}</span></a>`).join('') : `<div class="card mut">No rooms yet. Rooms you create or visit show up here.</div><a class="btn" href="#/create">${svg(IC.plus)} Create a room</a>`}`;
+        // Newest visit first. Rooms saved before dates existed keep their order at the bottom.
+        const all = S.mine.slice().sort((a, b) => (b.at || 0) - (a.at || 0)),
+          made = all.filter(r => S.keys[r.id]),
+          joined = all.filter(r => !S.keys[r.id]);
+        const row = (r, host) =>
+          `<div class="card" style="display:flex;align-items:center;gap:12px;justify-content:space-between"><a style="flex:1;min-width:0;color:inherit;text-decoration:none" href="#/r/${r.id}"><b>${esc(r.title)}</b>${r.at ? `<div class="mut" style="font-size:.85rem">${when(r.at)}</div>` : ''}</a><span class="code" style="font-size:1rem">${r.id}</span>${host ? `<button class="btn ghost sm del" data-del="${r.id}" aria-label="Delete ${esc(r.title)}">Delete</button>` : ''}</div>`;
+        const sec = (t, list, empty) =>
+          `<h3 style="margin:22px 0 10px">${t}</h3>${list.length ? list.map(r => row(r, t === 'Created by you')).join('') : `<div class="card mut">${empty}</div>`}`;
+        v.innerHTML = `<h2>My rooms</h2>${
+          all.length
+            ? sec('Created by you', made, 'You have not created any rooms in this browser.') + sec('Joined', joined, 'You have not joined anyone else’s room yet.')
+            : `<div class="card mut">No rooms yet. Rooms you create or visit show up here.</div><a class="btn" href="#/create">${svg(IC.plus)} Create a room</a>`
+        }`;
+        $$('[data-del]').forEach(
+          b =>
+            (b.onclick = async () => {
+              const id = b.dataset.del, r = S.mine.find(x => x.id === id);
+              if (!(await ask('Delete this room?', `“${r ? r.title : id}” and its leaderboard will be deleted for everyone. This cannot be undone.`, 'Delete'))) return;
+              try {
+                await api(`/rooms/${id}/delete`, { key: S.keys[id] });
+              } catch (e) {
+                if (e.status !== 404) return toast(e.message); // already gone: just clean up here
+              }
+              S.mine = S.mine.filter(x => x.id !== id);
+              [S.keys, S.prog, S.last, S.drafts].forEach(o => o && delete o[id]);
+              sv();
+              toast('Room deleted');
+              mine();
+            }),
+        );
       }
 
       // PDFs are read in the browser with pdf.js, so the file is never uploaded.
@@ -917,6 +954,7 @@ const badge = (name, av) => {
             return (location.hash = '#/r/' + editId);
           }
           if (g !== gen) return;
+          remember({ id: editId, title: src.title });
         }
         v.innerHTML = `<h2>Create a quiz room</h2><div class="card"><label class="f">Quiz title<input id="ct" maxlength="80" placeholder="Webdev Quiz"></label><label class="f" style="margin:0">Host name<input id="ch" maxlength="20" value="${esc(S.name || '')}" placeholder="Juan Ponce Enrile"></label></div>
   <div class="card"><h3>Import from PDF</h3><p class="mut" style="margin-top:0">Upload a text-based PDF. Multiple choice, true/false, modified true/false and identification are detected. Questions appear in the panel below for you to review and edit.</p><label class="btn ghost sm" style="cursor:pointer">${svg(IC.file)} Choose PDF<input type="file" id="pf" accept="application/pdf,.pdf" hidden></label><details class="mut" style="margin-top:14px"><summary style="cursor:pointer">Expected PDF format</summary><pre class="fmt">Multiple Choice

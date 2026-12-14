@@ -102,7 +102,7 @@ const parse = b => {
 const fail = (status, error) => [status, { error }];
 
 async function handle(method, path, query, b, db) {
-  const m = path.match(/^\/api\/rooms(?:\/([^/]+)(?:\/(check|progress|submit|leaderboard|source|edit|claim))?)?\/?$/);
+  const m = path.match(/^\/api\/rooms(?:\/([^/]+)(?:\/(check|progress|submit|leaderboard|source|edit|claim|delete))?)?\/?$/);
   if (!m) return fail(404, 'Not found');
   const [, rawId, action] = m, post = method === 'POST';
 
@@ -153,8 +153,9 @@ async function handle(method, path, query, b, db) {
     return (await db.update({ ...r, key: await hash(key) }, found.raw)) ? [200, { key }] : fail(409, 'Someone just claimed this quiz.');
   }
 
-  if (action === 'source' || action === 'edit') {
-    if (!r.key || (await hash(str(b.key, 64))) !== r.key) return fail(403, 'Only the host can edit this quiz.');
+  if (action === 'source' || action === 'edit' || action === 'delete') {
+    if (!r.key || (await hash(str(b.key, 64))) !== r.key) return fail(403, 'Only the host can ' + (action === 'delete' ? 'delete' : 'edit') + ' this quiz.');
+    if (action === 'delete') return (await db.remove(id), [200, { ok: true }]);
     if (action === 'source') return [200, { title: r.title, host: r.host, rev, questions: r.questions }];
     const p = parse(b), stale = 'This quiz was changed somewhere else. Discard your changes and try again.';
     if (p.error) return fail(400, p.error);

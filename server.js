@@ -21,6 +21,7 @@ const store = {
   get: id => db.rooms[id] && { room: structuredClone(db.rooms[id]), raw: db.rooms[id].rev },
   insert: r => !db.rooms[r.id] && ((db.rooms[r.id] = { ...r, attempts: [] }), save(), true),
   update: (r, rev) => db.rooms[r.id].rev === rev && ((db.rooms[r.id] = { ...db.rooms[r.id], ...r, attempts: db.rooms[r.id].attempts, live: db.rooms[r.id].live }), save(), true),
+  remove: id => (delete db.rooms[id], save()),
   attempts: id => db.rooms[id].attempts,
   addAttempt: (id, a) => (db.rooms[id].attempts.push(a), save()),
   live: id => Object.values(db.rooms[id].live || {}),

@@ -20,6 +20,11 @@ const store = db => {
     insert: async r => (await run('INSERT OR IGNORE INTO rooms (id, data) VALUES (?, ?)', r.id, JSON.stringify(r))).meta.changes,
     // Only writes if nobody else changed the room since it was read.
     update: async (r, raw) => (await run('UPDATE rooms SET data = ? WHERE id = ? AND data = ?', JSON.stringify(r), r.id, raw)).meta.changes,
+    remove: id => db.batch([
+      db.prepare('DELETE FROM rooms WHERE id = ?').bind(id),
+      db.prepare('DELETE FROM attempts WHERE room = ?').bind(id),
+      db.prepare('DELETE FROM live WHERE room = ?').bind(id),
+    ]),
     attempts: id => rows('SELECT data FROM attempts WHERE room = ? ORDER BY n', id),
     addAttempt: (id, a) => run('INSERT INTO attempts (room, data) VALUES (?, ?)', id, JSON.stringify(a)),
     live: id => rows('SELECT data FROM live WHERE room = ?', id),
