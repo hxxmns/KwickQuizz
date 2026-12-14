@@ -548,9 +548,31 @@ const badge = (name, av) => {
         let keyMode = false;
         const foot = t => /\bpage\s+\d+\s+of\s+\d+\s*$/i.test(t);
         for (let p = 1; p <= pdf.numPages; p++) {
-          const tc = await (await pdf.getPage(p)).getTextContent(),
+          const page = await pdf.getPage(p),
+            tc = await page.getTextContent(),
             rows = {},
             segs = [];
+          // Draw pages that have choices, to see which choice letter is highlighted.
+          let marked = () => false;
+          if (tc.items.some(it => /^\(?[A-Da-d]([.)]|$)/.test(it.str.trim()))) {
+            const view = page.getViewport({ scale: 1.5 }),
+              cv = document.createElement('canvas');
+            cv.width = view.width;
+            cv.height = view.height;
+            const g = cv.getContext('2d', { willReadFrequently: true });
+            await page.render({ canvasContext: g, viewport: view }).promise;
+            marked = (x, y, h, w) => {
+              const [x1, y1] = view.convertToViewportPoint(x, y + h * 0.7),
+                [x2, y2] = view.convertToViewportPoint(x + w, y - h * 0.15),
+                d = g.getImageData(Math.min(x1, x2), Math.min(y1, y2), Math.abs(x2 - x1) || 1, Math.abs(y2 - y1) || 1).data;
+              let n = 0;
+              for (let i = 0; i < d.length; i += 4) {
+                const hi = Math.max(d[i], d[i + 1], d[i + 2]);
+                if (hi > 140 && hi - Math.min(d[i], d[i + 1], d[i + 2]) > 50) n++;
+              }
+              return n / (d.length / 4) > 0.35;
+            };
+          }
           tc.items.forEach(it => {
             if (it.str === '') return;
             const k = Math.round(it.transform[5] / 3);
@@ -569,17 +591,48 @@ const badge = (name, av) => {
                     parts.push(cur);
                     cur = null;
                   }
-                  if (!cur) cur = { x, k: +k, t: '', end: x };
+                  if (!cur) cur = { x, k: +k, t: '', end: x, y: it.transform[5], h: Math.hypot(it.transform[2], it.transform[3]) };
                   if (cur.t && x - cur.end > 1.5 && !/\s$/.test(cur.t) && !/^\s/.test(it.str)) cur.t += ' ';
                   cur.t += it.str;
                   cur.end = x + it.width;
                 });
               if (cur) parts.push(cur);
               parts.forEach(q => (q.t = q.t.replace(/\s+/g, ' ').trim()));
-              const text = parts
+              let text = parts
                 .map(q => q.t)
                 .join(' ')
                 .trim();
+              // Tag choice lines: \x01 highlighted, \x02 bold text, \x03 bold letter.
+              const pre = !keyMode && text.match(/^(\(?[A-Da-d][.)])\s*/);
+              if (pre) {
+                let seen = 0,
+                  hl = false;
+                const all = [0, 0],
+                  bold = [0, 0],
+                  end = pre[1].length;
+                rows[k].forEach(it => {
+                  const n = it.str.replace(/\s/g, '').length;
+                  if (!n) return;
+                  const t = it.transform,
+                    h = Math.hypot(t[2], t[3]);
+                  hl = hl || marked(t[4], t[5], h, it.width) || (!seen && marked(t[4], t[5], h, h * 0.8));
+                  let isB = false;
+                  try {
+                    const f = page.commonObjs.get(it.fontName);
+                    isB = !!(f.bold || f.black || /bold|black|heavy|demi/i.test(f.name));
+                  } catch {}
+                  const letter = Math.min(n, Math.max(0, end - seen));
+                  all[0] += letter;
+                  all[1] += n - letter;
+                  if (isB) {
+                    bold[0] += letter;
+                    bold[1] += n - letter;
+                  }
+                  seen += n;
+                });
+                const tag = (hl ? '\x01' : '') + (bold[1] > all[1] * 0.6 ? '\x02' : '') + (bold[0] > all[0] * 0.6 ? '\x03' : '');
+                text = text.replace(pre[0], pre[1] + ' ' + tag);
+              }
               if (!keyMode) {
                 if (text && !foot(text)) out.push(text);
                 if (/^answer\s*key\b/i.test(text)) keyMode = true;
@@ -680,9 +733,12 @@ const badge = (name, av) => {
           }
           if (q && !q.done && q.options.length < 6 && (m = l.match(/^\(?([A-Da-d])[\.\)]\s*(.+)/))) {
             let t = m[2].trim();
+            const tag = t.match(/^[\x01-\x03]*/)[0];
+            t = t.slice(tag.length);
+            for (const c of tag) (q[c] = q[c] || []).push(q.options.length);
             if (/^\*|\*$/.test(t)) {
               t = t.replace(/^\*+|\*+$/g, '').trim();
-              q.star = q.options.length;
+              q.star = q.star === -1 ? q.options.length : -2; // two marks: leave it for the user
             }
             q.options.push(t);
             continue;
@@ -701,6 +757,9 @@ const badge = (name, av) => {
           .slice(0, 50)
           .filter(d => d.q)
           .map(d => {
+            // Highlight beats bold text, which beats a bold letter. Only a single mark counts.
+            const one = ['\x01', '\x02', '\x03'].map(c => d[c]).find(a => a && a.length === 1);
+            if (d.star === -1 && one) d.star = one[0];
             const raw = String(d.raw ?? key[d.n] ?? '').trim(),
               opts = d.options.slice(0, 4),
               c = d.ctx;
@@ -850,7 +909,7 @@ Correct word: Paris
 
 Identification
 4. Largest planet in our solar system?
-Answer: Jupiter | Jupiter planet</pre><div>Put a section title (like "Identification") before each group so types are detected exactly. An "Answer Key" list at the end (1. B, 2. True, 3. Jupiter) or an asterisk after the correct option also works. Several accepted answers are separated with |. Scanned or image-only PDFs can't be read.</div></details></div>
+Answer: Jupiter | Jupiter planet</pre><div>Put a section title (like "Identification") before each group so types are detected exactly. An "Answer Key" list at the end (1. B, 2. True, 3. Jupiter) an asterisk after the correct option, or a single highlighted or bolded choice also works. Several accepted answers are separated with |. Scanned or image-only PDFs can't be read.</div></details></div>
   <div class="card qwrap"><div class="qhead"><h3 style="margin:0">Questions <span class="mut" id="qn">0</span></h3><div class="row"><select id="nt">${Object.entries(
     TYPES,
   )
