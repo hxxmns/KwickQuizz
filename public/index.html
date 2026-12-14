@@ -56,10 +56,15 @@ label.f{display:block;margin:0 0 14px;font-weight:500;color:var(--mut)}label.f i
 #create-list{counter-reset:q}
 .code{font:800 1.8rem Orbitron;letter-spacing:.25em;color:var(--a)}
 .lb{display:grid;gap:8px}
-.lr{display:grid;grid-template-columns:44px 44px 1fr auto auto;gap:12px;align-items:center;padding:10px 14px;background:var(--in);border:1px solid var(--line);border-radius:16px;animation:rise .45s both}
+.lr{display:grid;grid-template-columns:44px 44px minmax(0,1fr) auto;gap:12px;align-items:center;padding:10px 14px;background:var(--in);border:1px solid var(--line);border-radius:16px;animation:rise .45s both}
 .lr.top{background:linear-gradient(90deg,color-mix(in srgb,var(--c) 18%,var(--in)),var(--in));border-color:color-mix(in srgb,var(--c) 50%,transparent)}
 .rk{font:800 1.2rem Orbitron;text-align:center}.av{font-size:1.7rem;text-align:center}.pt{font:800 1.1rem Orbitron;color:var(--a)}.sc{color:var(--mut);font-size:.85rem;text-align:right}
 .lr small{display:block;color:var(--mut)}
+.rt{display:flex;align-items:center;gap:12px}
+.lr.mv{position:relative;z-index:2;box-shadow:0 10px 28px #0006;transition:transform .7s cubic-bezier(.2,.8,.2,1),box-shadow .7s}
+.lr.sl{position:relative;transition:transform .7s cubic-bezier(.2,.8,.2,1)}
+.seg{display:flex;gap:8px;margin:0 0 14px}.seg .btn{flex:1}
+.hd{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:10px}.hd h2{margin:0}
 .modal{position:fixed;inset:0;z-index:50;display:grid;place-items:center;padding:18px;background:rgba(0,0,0,.72);backdrop-filter:blur(6px)}
 .modal .card{max-width:440px;width:100%;margin:0}
 .game{animation:rise .35s both}.gtop{display:flex;justify-content:space-between;font:700 1rem Orbitron;margin-bottom:10px}
@@ -67,7 +72,7 @@ label.f{display:block;margin:0 0 14px;font-weight:500;color:var(--mut)}label.f i
 .bar i{display:block;height:100%;width:100%;background:linear-gradient(90deg,var(--a),var(--b),var(--c));box-shadow:0 0 16px var(--a)}
 .qq{font:700 clamp(1.2rem,3.5vw,1.8rem) 'Space Grotesk';text-align:center;padding:30px 20px;min-height:130px;display:grid;place-items:center}
 .opts{display:grid;grid-template-columns:1fr 1fr;gap:12px}
-@media(max-width:560px){.opts{grid-template-columns:1fr}.lr{grid-template-columns:32px 36px 1fr auto}.sc{display:none}nav a{padding:8px 10px}}
+@media(max-width:560px){.opts{grid-template-columns:1fr}.lr{grid-template-columns:32px 36px 1fr auto}nav a{padding:8px 10px}}
 .opt{position:relative;display:flex;align-items:center;gap:12px;text-align:left;min-height:76px;padding:14px 18px;border:0;border-radius:18px;color:#fff;font:700 1.05rem 'Space Grotesk';cursor:pointer;background:linear-gradient(135deg,var(--oc),color-mix(in srgb,var(--oc) 60%,#000));box-shadow:0 6px 0 color-mix(in srgb,var(--oc) 55%,#000);transition:.15s;animation:pop .4s both}
 .opt:nth-child(2){animation-delay:.06s}.opt:nth-child(3){animation-delay:.12s}.opt:nth-child(4){animation-delay:.18s}
 @keyframes pop{from{opacity:0;transform:scale(.85)}}
@@ -143,7 +148,7 @@ main{padding:18px 14px calc(100px + env(safe-area-inset-bottom))}
 .join{max-width:none}.join input{min-width:0;flex:1}
 .feat{grid-template-columns:1fr;gap:10px;margin-top:24px}.feat .card{display:grid;grid-template-columns:40px 1fr;column-gap:12px;align-items:center}.feat .ic{grid-row:span 2}.feat b{margin:0}
 .link input{min-width:0}
-.lr{grid-template-columns:30px 40px minmax(0,1fr) auto;gap:8px;padding:10px}.lr>div>b{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.pt{font-size:.95rem}
+.lr{grid-template-columns:30px 40px minmax(0,1fr) auto;gap:8px;padding:10px}.lr>div>b{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.pt{font-size:.95rem}.rt{flex-direction:column;align-items:flex-end;gap:2px}.rt .sc{font-size:.75rem;white-space:nowrap}
 .qhead .row{display:grid;grid-template-columns:1fr 1fr;gap:8px;width:100%}.qhead select{grid-column:1/-1;width:100%}
 .qpanel{max-height:60dvh;padding:8px}details.qc>summary{min-height:52px}.x{min-width:44px}.oi input[type=radio]{width:26px;height:26px}.oi input:not([type=radio]){min-width:0}.tfr .oi{min-height:52px}
 .qq{min-height:110px;padding:22px 14px;overflow-wrap:anywhere}.opts{gap:14px}.opt{min-height:68px}
@@ -1161,10 +1166,76 @@ Answer: Jupiter | Jupiter planet</pre><div>Put a section title (like "Identifica
         };
       }
 
-      const lbHtml = l =>
-        l.board.length
-          ? `<div class="lb">${l.board.map((p, i) => `<div class="lr${i < 3 ? ' top' : ''}" style="animation-delay:${i * 0.05}s"><div class="rk">${i < 3 ? svg('<circle cx="12" cy="15" r="6"/><path d="M8 3l3 7M16 3l-3 7M12 13v4"/>', 'medal m' + i) : i + 1}</div><div class="av">${badge(p.name, p.avatar)}</div><div><b>${esc(p.name)}</b><small>${p.state ? `${p.state === 'live' ? '<i class="dot"></i>In progress' : 'Not finished'} · ${p.answered}/${p.total} answered` : `Finished · ${p.attempts} attempt${p.attempts > 1 ? 's' : ''}`}</small></div><div class="sc">${p.correct}/${p.total} · ${p.score}%</div><div class="pt">${p.points.toLocaleString()}</div></div>`).join('')}</div>`
-          : `<div class="mut">No scores yet. Be the first on the board.</div>`;
+      const MEDAL = svg('<circle cx="12" cy="15" r="6"/><path d="M8 3l3 7M16 3l-3 7M12 13v4"/>', 'medal m');
+      const lbMode = () => (S.lbm === 'first' ? 'first' : 'best');
+      const ordinal = n => n + (['th', 'st', 'nd', 'rd'][(n % 100 >> 3) ^ 1 && n % 10 < 4 ? n % 10 : 0]);
+      const rowKey = p => p.name.toLowerCase();
+      const rowInner = (p, i, mode) => {
+        const note = p.state
+          ? `${p.state === 'live' ? '<i class="dot"></i>In progress' : 'Not finished'} · ${p.answered}/${p.total} answered`
+          : mode === 'first'
+            ? `First attempt${p.attempts > 1 ? ` · ${p.attempts} total` : ''}`
+            : `Best on ${ordinal(p.bestAt || 1)} attempt · ${p.attempts} attempt${p.attempts > 1 ? 's' : ''}`;
+        return `<div class="rk">${i < 3 ? MEDAL.replace('medal m', 'medal m' + i) : i + 1}</div><div class="av">${badge(p.name, p.avatar)}</div><div><b>${esc(p.name)}</b><small>${note}</small></div><div class="rt"><div class="pt">${p.points.toLocaleString()}</div><div class="sc">${p.correct}/${p.total} · ${p.score}%</div></div>`;
+      };
+      const lbList = (l, mode) => (mode === 'first' ? l.firsts || [] : l.board);
+      const lbShell = l => {
+        const mode = lbMode();
+        return `<div class="seg" role="group" aria-label="Leaderboard type">${[['best', 'Best attempt'], ['first', 'First attempt']].map(([k, t]) => `<button type="button" class="btn sm${mode === k ? '' : ' ghost'}" data-lb="${k}" aria-pressed="${mode === k}">${t}</button>`).join('')}</div><div id="lbl"></div>`;
+      };
+      // Rows are matched by player, so an update only changes what differs. Nothing is rebuilt, so nothing blinks.
+      // A player who overtakes someone grows and glides up to the new spot while the others slide down.
+      function lbPaint(box, l, animate) {
+        const mode = lbMode(), data = lbList(l, mode);
+        box.dataset.mode = mode;
+        if (!data.length) {
+          box.innerHTML = `<div class="mut">${mode === 'first' ? 'No first attempts yet.' : 'No scores yet. Be the first on the board.'}</div>`;
+          return;
+        }
+        let lb = box.querySelector('.lb');
+        if (!lb) box.innerHTML = '<div class="lb"></div>', (lb = box.firstChild);
+        const old = new Map([...lb.children].map(e => [e.dataset.k, e]));
+        const before = new Map([...old].map(([k, e]) => [k, e.getBoundingClientRect().top]));
+        const oldIdx = new Map([...lb.children].map((e, i) => [e.dataset.k, i]));
+        const first = !old.size;
+        data.forEach((p, i) => {
+          const k = rowKey(p);
+          let e = old.get(k);
+          if (!e) {
+            e = document.createElement('div');
+            e.dataset.k = k;
+            e.style.animation = first ? `rise .45s ${i * 0.05}s both` : 'rise .45s both';
+          }
+          old.delete(k);
+          const html = rowInner(p, i, mode), cls = 'lr' + (i < 3 ? ' top' : '');
+          if (e._h !== html) (e.innerHTML = html), (e._h = html);
+          if (e.dataset.c !== cls) (e.className = cls), (e.dataset.c = cls);
+          if (lb.children[i] !== e) lb.insertBefore(e, lb.children[i] || null);
+        });
+        old.forEach(e => e.remove());
+        if (!animate || first) return;
+        const moves = [];
+        [...lb.children].forEach((e, i) => {
+          const was = before.get(e.dataset.k);
+          if (was == null) return;
+          const dy = was - e.getBoundingClientRect().top;
+          if (Math.abs(dy) > 1) moves.push([e, dy, oldIdx.get(e.dataset.k) > i]);
+        });
+        if (!moves.length) return;
+        moves.forEach(([e, dy, up]) => {
+          e.style.transition = 'none';
+          e.style.transform = `translateY(${dy}px)${up ? ' scale(1.05)' : ''}`;
+          e.classList.add(up ? 'mv' : 'sl');
+        });
+        void lb.offsetHeight;
+        moves.forEach(([e, , up]) => {
+          e.style.transition = '';
+          e.style.transform = '';
+          const done = () => (e.classList.remove('mv', 'sl'), e.removeEventListener('transitionend', done));
+          e.addEventListener('transitionend', done);
+          setTimeout(done, 900);
+        });
+      }
       async function room(id) {
         const g = gen;
         try {
@@ -1172,19 +1243,31 @@ Answer: Jupiter | Jupiter planet</pre><div>Put a section title (like "Identifica
           if (g !== gen) return;
           remember(r);
           const link = location.origin + location.pathname + '#/r/' + r.id;
-          v.innerHTML = `<div class="card"><div class="mut">Hosted by ${esc(r.host)} · ${r.questions.length} questions · ${l.plays} plays</div><h1 style="font-size:clamp(1.6rem,5vw,2.4rem);margin:8px 0">${esc(r.title)}</h1><div class="code">${r.id}</div><div class="link" style="margin:14px 0"><input readonly id="lk" value="${esc(link)}"><button class="btn ghost sm" id="cp">Copy link</button></div><div class="row"><a class="btn" href="#/play/${r.id}">${S.prog[r.id] ? `${svg(IC.play)} Resume (${S.prog[r.id].ans.length} of ${r.questions.length} answered)` : `${svg(IC.play)} Play now`}</a>${S.prog[r.id] ? '<button class="btn ghost" id="so">Start over</button>' : ''}${S.keys[r.id] ? `<a class="btn ghost" href="#/edit/${r.id}">Edit quiz</a><button class="btn ghost" id="hl">Copy host link</button>` : r.claimable ? '<button class="btn ghost" id="cl">Claim to edit</button>' : ''}</div></div><div class="card"><h2>${svg(IC.trophy)} Live leaderboard</h2><div id="lbx">${lbHtml(l)}</div></div>`;
-          let shown = JSON.stringify(l.board);
+          v.innerHTML = `<div class="card"><div class="mut">Hosted by ${esc(r.host)} · ${r.questions.length} questions · ${l.plays} plays</div><h1 style="font-size:clamp(1.6rem,5vw,2.4rem);margin:8px 0">${esc(r.title)}</h1><div class="code">${r.id}</div><div class="link" style="margin:14px 0"><input readonly id="lk" value="${esc(link)}"><button class="btn ghost sm" id="cp">Copy link</button></div><div class="row"><a class="btn" href="#/play/${r.id}">${S.prog[r.id] ? `${svg(IC.play)} Resume (${S.prog[r.id].ans.length} of ${r.questions.length} answered)` : `${svg(IC.play)} Play now`}</a>${S.prog[r.id] ? '<button class="btn ghost" id="so">Start over</button>' : ''}${S.keys[r.id] ? `<a class="btn ghost" href="#/edit/${r.id}">Edit quiz</a><button class="btn ghost" id="hl">Copy host link</button>` : r.claimable ? '<button class="btn ghost" id="cl">Claim to edit</button>' : ''}</div></div><div class="card"><h2>${svg(IC.trophy)} Live leaderboard</h2>${lbShell(l)}</div>`;
+          let cur = l, shown = JSON.stringify([l.board, l.firsts]);
+          const paint = animate => lbPaint($('#lbl'), cur, animate);
+          paint(false);
+          v.querySelectorAll('[data-lb]').forEach(b => (b.onclick = () => {
+            if (lbMode() === b.dataset.lb) return;
+            S.lbm = b.dataset.lb;
+            sv();
+            v.querySelectorAll('[data-lb]').forEach(x => {
+              x.classList.toggle('ghost', x.dataset.lb !== S.lbm);
+              x.setAttribute('aria-pressed', x.dataset.lb === S.lbm);
+            });
+            $('#lbl').innerHTML = '';
+            paint(false);
+          }));
           const poll = setInterval(async () => {
             if (g !== gen) return clearInterval(poll);
             if (document.hidden) return;
             try {
               const nl = await api('/rooms/' + id + '/leaderboard'),
-                now = JSON.stringify(nl.board),
-                x = $('#lbx');
-              if (g === gen && x && now !== shown) {
+                now = JSON.stringify([nl.board, nl.firsts]);
+              if (g === gen && $('#lbl') && now !== shown) {
                 shown = now;
-                x.className = 'still';
-                x.innerHTML = lbHtml(nl);
+                cur = nl;
+                paint(true);
               }
             } catch {}
           }, 5000);

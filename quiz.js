@@ -102,6 +102,11 @@ const parse = b => {
 const fail = (status, error) => [status, { error }];
 
 async function handle(method, path, query, b, db) {
+  // Tells a browser which of its saved rooms no longer exist, so it can drop them from its lists.
+  if (method === 'POST' && path === '/api/rooms/exists') {
+    const ids = [...new Set((Array.isArray(b.ids) ? b.ids : []).slice(0, 100).map(x => str(x, 12).toUpperCase()))];
+    return [200, { gone: (await Promise.all(ids.map(async id => ((await db.get(id)) ? null : id)))).filter(Boolean) }];
+  }
   const m = path.match(/^\/api\/rooms(?:\/([^/]+)(?:\/(check|progress|submit|leaderboard|source|edit|claim|delete))?)?\/?$/);
   if (!m) return fail(404, 'Not found');
   const [, rawId, action] = m, post = method === 'POST';
@@ -129,20 +134,27 @@ async function handle(method, path, query, b, db) {
       options: q.type === 'tf' || q.type === 'mtf' ? ['True', 'False'] : q.options || [] })),
   }];
   if (action === 'leaderboard' && !post) {
-    const all = await db.attempts(id), best = new Map();
+    const all = await db.attempts(id), best = new Map(), first = new Map();
+    // Attempts are stored in the order they were finished, so the earliest one per nickname is the first attempt.
     for (const a of all) {
       const s = score(r, a, true), k = s.name.toLowerCase(), cur = best.get(k);
       const n = (cur ? cur.attempts : 0) + 1;
-      best.set(k, !cur || s.points > cur.points ? { ...s, attempts: n } : { ...cur, attempts: n });
+      if (!first.has(k)) first.set(k, { ...s, attempts: n });
+      // bestAt is which attempt (1st, 2nd, ...) produced the highest score. A tie keeps the earlier attempt.
+      best.set(k, !cur || s.points > cur.points ? { ...s, attempts: n, bestAt: n } : { ...cur, attempts: n });
     }
     for (const a of await db.live(id)) {
       const s = score(r, a, false), k = s.name.toLowerCase(), cur = best.get(k);
-      if (!cur || s.points > cur.points)
-        best.set(k, { ...s, attempts: cur ? cur.attempts : 0, state: Date.now() - s.at < 120000 ? 'live' : 'idle' });
+      const done = cur ? cur.attempts : 0;
+      const state = Date.now() - s.at < 120000 ? 'live' : 'idle';
+      // A player who has not finished any attempt yet is still on their first one.
+      if (!first.has(k)) first.set(k, { ...s, attempts: 0, bestAt: 1, state });
+      if (!cur || s.points > cur.points) best.set(k, { ...s, attempts: done, bestAt: done + 1, state });
     }
-    const board = [...best.values()].sort((a, c) => c.points - a.points || c.score - a.score || a.at - c.at);
+    const byPoints = (a, c) => c.points - a.points || c.score - a.score || a.at - c.at;
+    const board = [...best.values()].sort(byPoints), firsts = [...first.values()].sort(byPoints);
     const mine = query.aid && all.find(a => a.aid === query.aid);
-    return [200, { board, plays: all.length, mine: mine ? { ...score(r, mine, true), aid: mine.aid } : null }];
+    return [200, { board, firsts, plays: all.length, mine: mine ? { ...score(r, mine, true), aid: mine.aid } : null }];
   }
   if (!post) return fail(404, 'Not found');
 
