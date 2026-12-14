@@ -537,18 +537,33 @@ const badge = (name, av) => {
       };
       function mine() {
         // Newest visit first. Rooms saved before dates existed keep their order at the bottom.
-        const all = S.mine.slice().sort((a, b) => (b.at || 0) - (a.at || 0)),
+        const by = {
+          new: (a, b) => (b.at || 0) - (a.at || 0),
+          old: (a, b) => (a.at || Infinity) - (b.at || Infinity),
+          az: (a, b) => a.title.localeCompare(b.title),
+          za: (a, b) => b.title.localeCompare(a.title),
+        };
+        S.sort = by[S.sort] ? S.sort : 'new';
+        const all = S.mine.slice().sort(by[S.sort]),
           made = all.filter(r => S.keys[r.id]),
           joined = all.filter(r => !S.keys[r.id]);
         const row = (r, host) =>
           `<div class="card" style="display:flex;align-items:center;gap:12px;justify-content:space-between"><a style="flex:1;min-width:0;color:inherit;text-decoration:none" href="#/r/${r.id}"><b>${esc(r.title)}</b>${r.at ? `<div class="mut" style="font-size:.85rem">${when(r.at)}</div>` : ''}</a><span class="code" style="font-size:1rem">${r.id}</span>${host ? `<button class="btn ghost sm del" data-del="${r.id}" aria-label="Delete ${esc(r.title)}">Delete</button>` : ''}</div>`;
         const sec = (t, list, empty) =>
-          `<h3 style="margin:22px 0 10px">${t}</h3>${list.length ? list.map(r => row(r, t === 'Created by you')).join('') : `<div class="card mut">${empty}</div>`}`;
-        v.innerHTML = `<h2>My rooms</h2>${
+          `<h3 style="margin:22px 0 10px">${t}</h3>${list.length ? list.map(r => row(r, t === 'Your Room')).join('') : `<div class="card mut">${empty}</div>`}`;
+        const pick = `<label class="f" style="display:flex;align-items:center;gap:10px;margin:0 0 6px"><span style="white-space:nowrap">Sort by</span><select id="so2" style="margin:0">${[['new', 'Last opened (newest)'], ['old', 'Last opened (oldest)'], ['az', 'Title A to Z'], ['za', 'Title Z to A']].map(([k, t]) => `<option value="${k}"${S.sort === k ? ' selected' : ''}>${t}</option>`).join('')}</select></label>`;
+        v.innerHTML = `<h2>My rooms</h2>${all.length ? pick : ''}${
           all.length
-            ? sec('Created by you', made, 'You have not created any rooms in this browser.') + sec('Joined', joined, 'You have not joined anyone else’s room yet.')
+            ? sec('Your Room', made, 'You have not created any rooms in this browser.') + sec('Joined', joined, 'You have not joined anyone else’s room yet.')
             : `<div class="card mut">No rooms yet. Rooms you create or visit show up here.</div><a class="btn" href="#/create">${svg(IC.plus)} Create a room</a>`
         }`;
+        const so2 = $('#so2');
+        so2 &&
+          (so2.onchange = () => {
+            S.sort = so2.value;
+            sv();
+            mine();
+          });
         $$('[data-del]').forEach(
           b =>
             (b.onclick = async () => {
