@@ -69,11 +69,24 @@ Separate multiple accepted answers with `|`. An answer key at the end of the fil
 
 ## Scoring
 
-A correct answer earns 500 points plus a speed bonus of up to 500. The leaderboard ranks players by points, then by percentage of correct answers, and shows the best attempt for each nickname.
+A correct answer earns 500 points plus a speed bonus of up to 500. The leaderboard ranks players by points, then by percentage of correct answers, and shows each player's best attempt. A second board shows everyone's first attempt. Players are identified by their guest code or account, not their nickname, so renaming never splits a player in two.
+
+## Guests and accounts
+
+Playing as a guest needs nothing. A random code in the browser identifies the player, and progress is saved in that browser. Changing the nickname or hero keeps the same player, and every leaderboard and room shows the new name.
+
+Players can also sign up with a username and password, or with Google. An account keeps scores, joined rooms and host access on any device. Guest scores are added to the account when a guest signs in. Sign-up requires accepting the Terms and Conditions (`#/terms` in `public/index.html`).
+
+### Turning on Google sign-in
+
+1. In Google Cloud Console, create an OAuth client ID of type Web application and add your site's address under Authorized JavaScript origins.
+2. Put the client ID in `GOOGLE_CLIENT_ID` in `wrangler.jsonc` (or set it as an environment variable when running `server.js`).
+
+If it is empty, the Google button is hidden and everything else works.
 
 ## Saved progress
 
-Progress is stored in the player's browser. It does not carry over to another device or browser, and clearing site data removes it. The question timer pauses while the player is away.
+Quiz progress is stored in the player's browser. It does not carry over to another device, and clearing site data removes it for guests. Accounts keep their scores, rooms and host keys on the server. The question timer pauses while the player is away.
 
 ## Project structure
 

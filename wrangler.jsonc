@@ -3,6 +3,8 @@
   "main": "worker.js",
   "compatibility_date": "2026-01-01",
   "assets": { "directory": "./public" },
+  // Paste your Google OAuth client ID here to turn on "Continue with Google". Leave it empty to hide the button.
+  "vars": { "GOOGLE_CLIENT_ID": "" },
   "d1_databases": [
     { "binding": "DB", "database_name": "quizverse", "database_id": "d3988baa-59b6-4474-88bf-d1b9d360fdac" }
   ]

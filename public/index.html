@@ -182,6 +182,23 @@ input,select{border-width:2px}input:focus,select:focus{border-color:var(--c);box
 .lr{border-left:4px solid var(--b)}.lr.top{border-left-color:var(--a);background:linear-gradient(90deg,color-mix(in srgb,var(--a) 17%,var(--in)),var(--in))}
 .qq{border-top:4px solid var(--a)}
 .stats div{border-bottom:4px solid var(--b)}
+.who{display:flex;flex-direction:column;align-items:flex-start;line-height:1.15;text-align:left;min-width:0}
+.who b{max-width:120px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:.9rem}
+.who small{font-size:.68rem;color:var(--mut);font-weight:500}
+#prof.on{border-color:var(--a);background:color-mix(in srgb,var(--b) 25%,var(--in))}
+.err{min-height:1.2em;margin:-4px 0 10px;color:#ff6b6b;font-size:.9rem}
+.hint{display:block;font-size:.8rem;margin-top:4px;font-weight:400}
+.chk{display:flex;gap:10px;align-items:flex-start;margin:4px 0 14px;color:var(--mut);cursor:pointer}
+.chk input{width:22px;height:22px;min-height:22px;flex:none;margin:1px 0 0;padding:0;accent-color:var(--b)}.chk a{color:var(--c)}
+.or{display:flex;align-items:center;gap:12px;margin:18px 0 14px;color:var(--mut);font-size:.85rem}.or::before,.or::after{content:'';flex:1;height:1px;background:var(--line)}
+#gb{display:flex;justify-content:center;min-height:44px}
+.chips{display:flex;flex-wrap:wrap;gap:8px}.chip{display:inline-flex;align-items:center;gap:4px;padding:4px 4px 4px 12px;border-radius:999px;background:var(--in);border:1px solid var(--line)}
+.chip button{border:0;background:none;color:var(--mut);cursor:pointer;font-size:1.2rem;line-height:1;min-width:28px;min-height:28px;border-radius:50%}
+.me-card{display:flex;align-items:center;gap:14px;flex-wrap:wrap}.me-card .badge{width:64px;height:64px;border-radius:50%}.me-card>div{flex:1;min-width:0}
+.terms h3{margin:20px 0 6px}.terms p,.terms li{color:var(--mut);line-height:1.6}
+footer#ft{max-width:920px;margin:0 auto;padding:0 18px 30px;text-align:center;font-size:.85rem}footer#ft a{color:var(--mut)}
+body[data-p=play] #ft{display:none}
+@media(max-width:640px){.who small{display:none}.who b{max-width:84px}main{padding-bottom:20px}footer#ft{padding-bottom:calc(90px + env(safe-area-inset-bottom))}}
 </style>
   </head>
   <body>
@@ -198,6 +215,7 @@ input,select{border-width:2px}input:focus,select:focus{border-color:var(--c);box
       ><button class="ib" id="prof"></button>
     </header>
     <main id="v"></main>
+    <footer id="ft"><a href="#/terms">Terms &amp; Conditions</a></footer>
     <div id="toast"></div>
 
     <script>
@@ -325,9 +343,40 @@ const badge = (name, av) => {
         S = JSON.parse(localStorage.qv || '{}');
       } catch {}
       S.mine = S.mine || [];
-      const sv = () => (localStorage.qv = JSON.stringify(S));
+      // Signed-in accounts also keep their joined rooms and host keys on the server, so they follow the account.
+      let pushed = '', syncTimer;
+      function snap() {
+        return JSON.stringify({ mine: S.mine.map(({ id, title, at }) => ({ id, title, at })), keys: S.keys });
+      }
+      async function push() {
+        if (!S.token) return;
+        const d = snap();
+        try {
+          await api('/auth/sync', { token: S.token, data: JSON.parse(d) });
+          pushed = d;
+        } catch (e) {
+          if (e.status === 401) signedOut(true);
+        }
+      }
+      const sv = () => {
+        localStorage.qv = JSON.stringify(S);
+        if (S.token) {
+          clearTimeout(syncTimer);
+          syncTimer = setTimeout(() => snap() !== pushed && push(), 1500);
+        }
+      };
       S.keys = S.keys || {}; // host keys for rooms made in this browser
       S.drafts = S.drafts || {};
+      // Who is playing. A guest is a secret kept in this browser, an account is a sign-in. A nickname or hero is only a
+      // label, so changing it never creates a new player and old scores stay with you.
+      const rid = () =>
+        crypto.randomUUID ? crypto.randomUUID() : Array.from(crypto.getRandomValues(new Uint8Array(16)), b => b.toString(16).padStart(2, '0')).join('');
+      S.pid = S.pid || rid();
+      S.prev = S.prev || []; // nicknames used before, so scores saved under them join this player
+      sv();
+      const me = () => ({ name: S.name, avatar: S.avatar, guest: S.pid, token: S.token || undefined, aka: S.prev.slice(-6) });
+      const sendProfile = () =>
+        S.name ? api('/profile', me()).then(() => ((S.dirty = false), sv())).catch(() => {}) : Promise.resolve();
       // Another tab may have saved; take its data so this tab does not overwrite it with an old copy.
       addEventListener('storage', e => e.key === 'qv' && e.newValue && Object.assign(S, JSON.parse(e.newValue)));
       const v = $('#v');
@@ -388,7 +437,11 @@ const badge = (name, av) => {
           '<path d="M11 5 6 9H3v6h3l5 4z"/>' +
             (S.mute ? '<path d="m16 9 6 6m0-6-6 6"/>' : '<path d="M16 9a5 5 0 0 1 0 6"/>'),
         );
-        $('#prof').innerHTML = S.name ? `${badge(S.name, S.avatar)}<b>${esc(S.name)}</b>` : 'Profile';
+        $('#prof').innerHTML = S.name
+          ? `${badge(S.name, S.avatar)}<span class="who"><b>${esc(S.name)}</b><small>${S.token ? 'Signed in' : 'Guest'}</small></span>`
+          : `${icon('<circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/>')}<span class="who"><b>Sign in</b><small>or play as guest</small></span>`;
+        $('#prof').title = 'Account and profile';
+        $('#prof').classList.toggle('on', document.body.dataset.p === 'account');
       };
       $('#thm').onclick = () => {
         S.theme = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark';
@@ -401,7 +454,7 @@ const badge = (name, av) => {
         chrome();
         sfx.click();
       };
-      $('#prof').onclick = () => profile();
+      $('#prof').onclick = () => (location.hash = '#/account');
       function profile(cb) {
         const m = document.createElement('div');
         m.className = 'modal';
@@ -435,12 +488,16 @@ const badge = (name, av) => {
         $('#ps', m).onclick = () => {
           const n = $('#pn', m).value.trim();
           if (!n) return toast('Enter a nickname first');
+          const old = S.name;
+          if (old && old !== n) S.prev = [...S.prev.filter(x => x !== old), old].slice(-6);
           S.name = n;
           S.avatar = encode(a);
+          S.dirty = true; // sent again later if the connection fails now
           sv();
           chrome();
+          sendProfile();
           m.remove();
-          cb && cb();
+          cb ? cb() : document.body.dataset.p === 'account' && route();
         };
       }
 
@@ -528,7 +585,7 @@ const badge = (name, av) => {
           });
       };
       function home() {
-        v.innerHTML = `<section class="hero"><h1>Make a quiz.<br><span class="grad">Send the link.</span></h1><p class="mut">Players can answer whenever they have time. Each room keeps its own leaderboard.</p><a class="btn" href="#/create">${svg(IC.plus)} Create a room</a>${joinForm()}
+        v.innerHTML = `<section class="hero"><h1>Make a quiz.<br><span class="grad">Send the link.</span></h1><p class="mut">Players can answer whenever they have time. Each room keeps its own leaderboard.</p><a class="btn" href="#/create">${svg(IC.plus)} Create a room</a>${joinForm()}${S.token ? '' : '<p class="mut" style="margin:20px 0 0;font-size:.95rem">Playing as a guest. <a href="#/account" style="color:var(--c)">Sign in</a> to keep your progress on every device.</p>'}
   <div class="feat"><div class="card">${svg(IC.clock)}<b>Play anytime</b><span class="mut">No host needed. Retake a quiz as often as you like.</span></div><div class="card">${svg(IC.bolt)}<b>Points and score</b><span class="mut">Quick correct answers earn more points. You also get a percentage score.</span></div><div class="card">${svg(IC.trophy)}<b>Room leaderboard</b><span class="mut">Shows the best attempt of every player.</span></div></div></section>`;
         bindJoin();
       }
@@ -1147,7 +1204,7 @@ Answer: Jupiter | Jupiter planet</pre><div>Put a section title (like "Identifica
             }
             questions.push(o);
           }
-          const body = { title: $('#ct').value, host: $('#ch').value, questions };
+          const body = { title: $('#ct').value, host: $('#ch').value, questions, ...me(), linkHost: $('#ch').value.trim() === (S.name || '') };
           if (editId) {
             if (!(await ask('Save changes?', 'Scores of everyone who already played will be rechecked.', 'Save'))) return;
             Object.assign(body, { key: S.keys[editId], rev: src.rev });
@@ -1173,12 +1230,12 @@ Answer: Jupiter | Jupiter planet</pre><div>Put a section title (like "Identifica
       const MEDAL = svg('<circle cx="12" cy="15" r="6"/><path d="M8 3l3 7M16 3l-3 7M12 13v4"/>', 'medal m');
       const lbMode = () => (S.lbm === 'first' ? 'first' : 'best');
       const ordinal = n => n + (['th', 'st', 'nd', 'rd'][(n % 100 >> 3) ^ 1 && n % 10 < 4 ? n % 10 : 0]);
-      const rowKey = p => p.name.toLowerCase();
+      const rowKey = p => p.k || p.name.toLowerCase();
       const rowInner = (p, i, mode) => {
         const note = p.state
           ? `${p.state === 'live' ? '<i class="dot"></i>In progress' : 'Not finished'} · ${p.answered}/${p.total} answered`
           : mode === 'first'
-            ? `Finished · ${p.attempts} attempt${p.attempts > 1 ? 's' : ''}`
+            ? `First attempt · ${p.attempts} attempt${p.attempts > 1 ? 's' : ''} in total`
             : `Best on ${ordinal(p.bestAt || 1)} attempt · ${p.attempts} attempt${p.attempts > 1 ? 's' : ''}`;
         return `<div class="rk">${i < 3 ? MEDAL.replace('medal m', 'medal m' + i) : i + 1}</div><div class="av">${badge(p.name, p.avatar)}</div><div><b>${esc(p.name)}</b><small>${note}</small></div><div class="rt"><div class="pt">${p.points.toLocaleString()}</div><div class="sc">${p.correct}/${p.total} · ${p.score}%</div></div>`;
       };
@@ -1289,7 +1346,7 @@ Answer: Jupiter | Jupiter planet</pre><div>Put a section title (like "Identifica
             (cl.onclick = async () => {
               if (!(await ask('Claim this quiz?', 'You will become its host and be able to edit it. Only do this if you made this quiz.', 'Claim'))) return;
               try {
-                S.keys[r.id] = (await api(`/rooms/${r.id}/claim`, {})).key;
+                S.keys[r.id] = (await api(`/rooms/${r.id}/claim`, me())).key;
                 sv();
                 toast('You can now edit this quiz. Use Copy host link to keep access on other devices.', 5000);
                 route();
@@ -1368,7 +1425,7 @@ Answer: Jupiter | Jupiter planet</pre><div>Put a section title (like "Identifica
           play(r.id);
         };
         if (todo() >= 0)
-          api(`/rooms/${r.id}/progress`, { name: S.name, avatar: S.avatar, answers: p.ans }).catch(() => {}); // join the live leaderboard
+          api(`/rooms/${r.id}/progress`, { ...me(), answers: p.ans }).catch(() => {}); // join the live leaderboard
         const next = () => {
           if (!alive()) return;
           const i = todo();
@@ -1466,8 +1523,7 @@ Answer: Jupiter | Jupiter planet</pre><div>Put a section title (like "Identifica
                 qid: q.id,
                 rev: p.rev,
                 run: p.run,
-                name: S.name,
-                avatar: S.avatar,
+                ...me(),
                 answers: p.ans,
               });
               a.p = ptsFor(c.ok, ms, lim);
@@ -1518,7 +1574,7 @@ Answer: Jupiter | Jupiter planet</pre><div>Put a section title (like "Identifica
         try {
           sending[id] =
             sending[id] ||
-            api(`/rooms/${id}/submit`, { name: S.name, avatar: S.avatar, answers: p.ans, rev: p.rev, run: p.run })
+            api(`/rooms/${id}/submit`, { ...me(), answers: p.ans, rev: p.rev, run: p.run })
               .then(res => {
                 delete S.prog[id];
                 S.last[id] = res;
@@ -1548,7 +1604,7 @@ Answer: Jupiter | Jupiter planet</pre><div>Put a section title (like "Identifica
             res = S.last[id] = l.mine; // rechecked against the current answer key
             sv();
           }
-          rank = l.board.findIndex(x => x.name.toLowerCase() === res.name.toLowerCase()) + 1 || '–';
+          rank = l.board.findIndex(x => (res.k ? x.k === res.k : x.name.toLowerCase() === res.name.toLowerCase())) + 1 || '–';
         } catch {}
         if (g !== gen) return;
         v.innerHTML = `<div class="card res"><div class="me">${charSvg(decode(res.avatar, res.name))}</div><h2>${res.score >= 80 ? 'Great work' : res.score >= 50 ? 'Good effort' : 'Try another round'}</h2><div class="big grad" id="bp">${res.points}</div><div class="mut">points</div><div class="stats"><div><b>${res.correct}/${res.total}</b>correct</div><div><b>${res.score}%</b>quiz score</div><div><b>#${rank}</b>your best rank</div></div><div class="row" style="justify-content:center"><a class="btn" href="#/play/${id}">${svg(IC.redo)} Play again</a><a class="btn ghost" href="#/r/${id}">View leaderboard</a></div></div>`;
@@ -1556,6 +1612,172 @@ Answer: Jupiter | Jupiter planet</pre><div>Put a section title (like "Identifica
           countUp($('#bp'), res.points);
           res.score >= 50 ? (sfx.win(), confetti()) : sfx.no();
         }
+      }
+
+
+      // ---------------- Accounts ----------------
+      const cfg = { g: null };
+      const loadCfg = async () => {
+        if (cfg.g === null) cfg.g = await api('/config').then(c => c.google || '').catch(() => '');
+        return cfg.g;
+      };
+      const gsi = () =>
+        new Promise((ok, no) => {
+          if (window.google && google.accounts) return ok();
+          const x = document.createElement('script');
+          Object.assign(x, { src: 'https://accounts.google.com/gsi/client', async: true, onload: ok, onerror: no });
+          document.head.appendChild(x);
+        });
+      function applyUser(u) {
+        S.user = u;
+        if (u.name) {
+          if (S.name && S.name !== u.name) S.prev = [...S.prev.filter(x => x !== S.name), S.name].slice(-6);
+          S.name = u.name;
+        }
+        if (u.avatar) S.avatar = u.avatar;
+        sv();
+        chrome();
+      }
+      async function pull() {
+        const { data } = await api('/auth/sync', { token: S.token });
+        const map = new Map(S.mine.map(x => [x.id, x]));
+        (data.mine || []).forEach(x => {
+          const c = map.get(x.id);
+          if (!c || (x.at || 0) > (c.at || 0)) map.set(x.id, x);
+        });
+        S.mine = [...map.values()].sort((a, b) => (b.at || 0) - (a.at || 0)).slice(0, 100);
+        S.keys = { ...(data.keys || {}), ...S.keys };
+        pushed = '';
+        sv();
+        await push();
+      }
+      // Signing out leaves this browser as a fresh guest, so the next person does not play as you.
+      function signedOut(expired, wipe) {
+        delete S.token;
+        delete S.user;
+        if (wipe) {
+          S.pid = rid();
+          S.prev = [];
+          S.dirty = false;
+          ['name', 'avatar'].forEach(k => delete S[k]);
+          Object.assign(S, { mine: [], keys: {}, prog: {}, last: {}, drafts: {} });
+        }
+        sv();
+        chrome();
+        expired && toast('You were signed out. Please sign in again.');
+        document.body.dataset.p === 'account' && route();
+      }
+      async function enter(res) {
+        S.token = res.token;
+        applyUser(res.user);
+        try {
+          await pull();
+        } catch {}
+        sendProfile();
+        toast('Signed in as ' + (res.user.username ? '@' + res.user.username : res.user.name));
+        location.hash === '#/account' ? route() : (location.hash = '#/account');
+      }
+      const pastCard = () =>
+        `<div class="card"><h3 style="margin-top:0">Past nicknames</h3><p class="mut">Played before under a different nickname? Add it here so those scores join your profile. Up to 6.</p><div class="chips">${
+          S.prev.map(n => `<span class="chip">${esc(n)}<button type="button" data-rm="${esc(n)}" aria-label="Remove ${esc(n)}">×</button></span>`).join('') || '<span class="mut">None yet.</span>'
+        }</div><div class="link" style="margin-top:12px"><input id="pnn" maxlength="20" placeholder="Old nickname"><button class="btn ghost sm" id="pna">Add</button></div></div>`;
+      function bindPast() {
+        const upd = () => ((S.dirty = true), sv(), sendProfile(), route());
+        $$('[data-rm]').forEach(b => (b.onclick = () => ((S.prev = S.prev.filter(x => x !== b.dataset.rm)), upd())));
+        $('#pna').onclick = () => {
+          const n = $('#pnn').value.trim().slice(0, 20);
+          if (!n) return;
+          S.prev = [...new Set([...S.prev, n])].slice(-6);
+          upd();
+        };
+      }
+      async function googleBtn(up, g) {
+        const id = await loadCfg();
+        if (!id || g !== gen) return;
+        try {
+          await gsi();
+        } catch {
+          return;
+        }
+        if (g !== gen || !$('#gb')) return;
+        google.accounts.id.initialize({
+          client_id: id,
+          callback: async r => {
+            const tc = $('#tc');
+            if (up && tc && !tc.checked) return toast('Accept the Terms and Conditions first', 4000);
+            try {
+              await enter(await api('/auth/google', { credential: r.credential, terms: !!(tc && tc.checked), name: S.name, avatar: S.avatar, guest: S.pid, aka: S.prev.slice(-6) }));
+            } catch (e) {
+              toast(e.message, 6000);
+            }
+          },
+        });
+        google.accounts.id.renderButton($('#gb'), { theme: document.documentElement.dataset.theme === 'light' ? 'outline' : 'filled_black', size: 'large', shape: 'pill', text: up ? 'signup_with' : 'signin_with', width: Math.min(320, $('#gb').clientWidth || 300) });
+        $('#gw').hidden = false;
+      }
+      function account(tab) {
+        const g = gen;
+        if (S.token && S.user) {
+          const u = S.user;
+          v.innerHTML = `<h2>Account</h2><div class="card"><div class="me-card">${badge(S.name || '', S.avatar)}<div><b style="font-size:1.2rem">${esc(S.name || 'Player')}</b><div class="mut">${u.google ? 'Google account' + (u.email ? ' · ' + esc(u.email) : '') : '@' + esc(u.username)}</div><div class="mut" style="font-size:.85rem"><i class="dot"></i>Signed in</div></div></div><div class="row" style="margin-top:16px"><button class="btn" id="eh">Edit nickname and hero</button><button class="btn ghost" id="so2">Sign out</button></div></div><div class="card"><h3 style="margin-top:0">Saved to your account</h3><p class="mut" style="margin:0">Your scores, the rooms you made or joined, and your edit access follow you to any device you sign in on. Changing your nickname or hero updates it on every leaderboard and room you are in.</p></div>${pastCard()}`;
+          $('#eh').onclick = () => profile();
+          $('#so2').onclick = async () => {
+            if (!(await ask('Sign out?', 'This browser will forget your rooms and become a new guest. Your account keeps everything.', 'Sign out'))) return;
+            api('/auth/logout', { token: S.token }).catch(() => {});
+            signedOut(false, true);
+            toast('Signed out');
+            route();
+          };
+          return bindPast();
+        }
+        const up = tab === 'up';
+        v.innerHTML = `<h2>Account</h2><div class="card"><div class="me-card">${S.name ? badge(S.name, S.avatar) : ''}<div><b style="font-size:1.1rem">${esc(S.name || 'Guest')}</b><div class="mut">Playing as a guest</div></div><button class="btn ghost sm" id="eh">${S.name ? 'Edit hero' : 'Choose hero'}</button></div><p class="mut" style="margin:14px 0 0">Everything is saved in this browser. Change your nickname or hero any time and your scores stay with you. Signing in is optional.</p></div>
+<div class="card"><h3 style="margin-top:0">Sign in to keep your progress on any device</h3><div class="seg" data-on="${up ? 'first' : ''}" role="group" aria-label="Sign in or sign up"><button type="button" data-go="" aria-pressed="${!up}">Sign in</button><button type="button" data-go="/up" aria-pressed="${up}">Sign up</button></div>
+<form id="af" novalidate><label class="f">Username<input id="au" maxlength="20" autocomplete="username" autocapitalize="none" spellcheck="false">${up ? '<span class="hint mut">3 to 20 letters, numbers, dots or underscores</span>' : ''}</label><label class="f">Password<input id="ap" type="password" maxlength="100" autocomplete="${up ? 'new-password' : 'current-password'}">${up ? '<span class="hint mut">At least 8 characters</span>' : ''}</label>${up ? `<label class="f">Nickname<input id="an" maxlength="20" value="${esc(S.name || '')}" placeholder="Shown on leaderboards"></label><label class="chk"><input type="checkbox" id="tc"><span>I agree to the <a href="#/terms">Terms and Conditions</a></span></label>` : ''}<div class="err" id="ae" role="alert"></div><button class="btn" id="as" style="width:100%;justify-content:center">${up ? 'Create account' : 'Sign in'}</button></form>
+<div id="gw" hidden><div class="or"><span>or</span></div><div id="gb"></div></div>${S.name ? '<p class="mut" style="margin:14px 0 0;font-size:.9rem">Your scores as a guest will be added to your account.</p>' : ''}</div><div class="card" style="text-align:center"><b>Just want to play?</b><p class="mut" style="margin:6px 0 14px">No account needed. Join a room and go.</p><a class="btn ghost" href="#/join">Continue as guest</a></div>${pastCard()}`;
+        $$('[data-go]').forEach(b => (b.onclick = () => (location.hash = '#/account' + b.dataset.go)));
+        $('#eh').onclick = () => profile();
+        $('#af').onsubmit = async e => {
+          e.preventDefault();
+          const err = $('#ae'), btn = $('#as');
+          err.textContent = '';
+          if (up && !$('#tc').checked) return (err.textContent = 'Please accept the Terms and Conditions to create an account.');
+          const body = { username: $('#au').value.trim(), password: $('#ap').value, guest: S.pid, aka: S.prev.slice(-6), avatar: S.avatar };
+          if (up) Object.assign(body, { name: $('#an').value.trim() || S.name, terms: true });
+          btn.disabled = true;
+          try {
+            await enter(await api(up ? '/auth/signup' : '/auth/login', body));
+          } catch (x) {
+            err.textContent = x.message;
+            btn.disabled = false;
+          }
+        };
+        bindPast();
+        googleBtn(up, g);
+      }
+      function terms() {
+        v.innerHTML = `<div class="card terms"><a href="#/account/up" style="color:var(--c);text-decoration:none">← Back to sign up</a><h2 style="margin-top:12px">Terms and Conditions</h2><p>Last updated December 15, 2026. Please read these before you create an account. Playing as a guest is covered by the same terms.</p>
+<h3>1. Using KwickQuizz</h3><p>KwickQuizz lets people make quiz rooms and play them. You can use it as a guest or with an account. Use it kindly and lawfully.</p>
+<h3>2. Guests and accounts</h3><p>A guest is identified only by a random code kept in your browser. If you clear your browser data you lose that identity. An account lets you keep your scores and rooms on any device. Creating an account is optional.</p>
+<h3>3. Your account</h3><p>You are responsible for your username and password, and for what happens under your account. Choose a password only you know. Do not share your account or use someone else's. You can sign in with a username and password, or with Google.</p>
+<h3>4. What we keep</h3><ul><li>Your nickname and hero, and past nicknames you add.</li><li>Your answers, scores and attempts in each room.</li><li>The rooms you made or joined, and your host keys, for signed-in accounts.</li><li>Your username and a scrambled (hashed) version of your password. We never store your password itself.</li><li>If you use Google: the name and email Google shares with us.</li></ul><p>Your nickname, hero and scores are visible to anyone who opens a room you played in. Do not put private information in your nickname or in quizzes you make.</p>
+<h3>5. Quizzes you make</h3><p>You are responsible for the quizzes you create. Do not post anything unlawful, hateful, harassing or that you do not have the right to share. Room codes are not secret, so anyone with a code can join. We may remove rooms that break these terms.</p>
+<h3>6. Fair play</h3><p>Do not cheat the leaderboard, attack the service, or try to get into other people's accounts or rooms.</p>
+<h3>7. Deleting things</h3><p>A host can delete their own room at any time, which removes its leaderboard for everyone. To have your account removed, contact the person who runs this site.</p>
+<h3>8. No warranty</h3><p>KwickQuizz is provided as is. It may be unavailable or lose data from time to time, so do not rely on it for anything important.</p>
+<h3>9. Changes</h3><p>These terms may change. If they do, the date above will be updated. Continuing to use KwickQuizz means you accept the new terms.</p></div>`;
+      }
+      async function boot() {
+        if (S.token) {
+          try {
+            applyUser((await api('/auth/me', { token: S.token })).user);
+            await pull();
+          } catch (e) {
+            if (e.status === 401) signedOut(true);
+          }
+        }
+        S.dirty && sendProfile();
+        /^#\/(account|mine)/.test(location.hash) && route();
       }
 
       function route() {
@@ -1573,11 +1795,12 @@ Answer: Jupiter | Jupiter planet</pre><div>Put a section title (like "Identifica
         v.dataset.id = (a || '').toUpperCase();
         document.body.dataset.p = p || '';
         scrollTo(0, 0);
+        $('#prof').classList.toggle('on', p === 'account');
         $$('#nav a').forEach(x =>
           x.classList.toggle('on', x.dataset.r === (p || '') || (p === 'r' && x.dataset.r === 'mine')),
         );
         (
-          ({ '': home, create: () => create(), edit: () => create(v.dataset.id), join, mine })[p] ||
+          ({ '': home, create: () => create(), edit: () => create(v.dataset.id), join, mine, account: () => account(a), terms })[p] ||
           (p === 'r'
             ? () => room(v.dataset.id)
             : p === 'play'
@@ -1590,6 +1813,7 @@ Answer: Jupiter | Jupiter planet</pre><div>Put a section title (like "Identifica
       addEventListener('hashchange', route);
       chrome();
       route();
+      boot();
     </script>
   </body>
 </html>
