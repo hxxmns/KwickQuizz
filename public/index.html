@@ -140,8 +140,8 @@ details.qc.miss{border-color:var(--c);box-shadow:0 0 0 2px color-mix(in srgb,var
 body{-webkit-tap-highlight-color:transparent}.blob{animation:none}
 input,select,.qh select,.link input{font-size:16px;min-height:48px}
 header{flex-wrap:nowrap;gap:8px;padding:calc(10px + env(safe-area-inset-top)) 14px 10px;background:var(--bg);backdrop-filter:none;-webkit-backdrop-filter:none}
-.ib{height:44px;min-width:44px}#prof b{max-width:80px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:.85rem}#prof .badge{width:32px;height:32px}
-nav{position:fixed;left:0;right:0;bottom:0;z-index:25;display:grid;grid-template-columns:repeat(4,1fr);padding:6px 8px calc(6px + env(safe-area-inset-bottom));background:var(--bg);border-top:1px solid var(--line)}
+.ib{height:44px;min-width:44px}
+nav{position:fixed;left:0;right:0;bottom:0;z-index:25;display:grid;grid-template-columns:repeat(5,1fr);padding:6px 8px calc(6px + env(safe-area-inset-bottom));background:var(--bg);border-top:1px solid var(--line)}
 nav a{display:flex;flex-direction:column;align-items:center;gap:3px;min-height:52px;justify-content:center;padding:4px;font-size:.75rem}
 .ni{display:block;width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 body[data-p=play] nav{display:none}
@@ -182,10 +182,6 @@ input,select{border-width:2px}input:focus,select:focus{border-color:var(--c);box
 .lr{border-left:4px solid var(--b)}.lr.top{border-left-color:var(--a);background:linear-gradient(90deg,color-mix(in srgb,var(--a) 17%,var(--in)),var(--in))}
 .qq{border-top:4px solid var(--a)}
 .stats div{border-bottom:4px solid var(--b)}
-.who{display:flex;flex-direction:column;align-items:flex-start;line-height:1.15;text-align:left;min-width:0}
-.who b{max-width:120px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:.9rem}
-.who small{font-size:.68rem;color:var(--mut);font-weight:500}
-#prof.on{border-color:var(--a);background:color-mix(in srgb,var(--b) 25%,var(--in))}
 .err{min-height:1.2em;margin:-4px 0 10px;color:#ff6b6b;font-size:.9rem}
 .hint{display:block;font-size:.8rem;margin-top:4px;font-weight:400}
 .chk{display:flex;gap:10px;align-items:flex-start;margin:4px 0 14px;color:var(--mut);cursor:pointer}
@@ -196,9 +192,19 @@ input,select{border-width:2px}input:focus,select:focus{border-color:var(--c);box
 .chip button{border:0;background:none;color:var(--mut);cursor:pointer;font-size:1.2rem;line-height:1;min-width:28px;min-height:28px;border-radius:50%}
 .me-card{display:flex;align-items:center;gap:14px;flex-wrap:wrap}.me-card .badge{width:64px;height:64px;border-radius:50%}.me-card>div{flex:1;min-width:0}
 .terms h3{margin:20px 0 6px}.terms p,.terms li{color:var(--mut);line-height:1.6}
-footer#ft{max-width:920px;margin:0 auto;padding:0 18px 30px;text-align:center;font-size:.85rem}footer#ft a{color:var(--mut)}
-body[data-p=play] #ft{display:none}
-@media(max-width:640px){.who small{display:none}.who b{max-width:84px}main{padding-bottom:20px}footer#ft{padding-bottom:calc(90px + env(safe-area-inset-bottom))}}
+.btn:disabled{opacity:.45;cursor:not-allowed;filter:grayscale(.4)}[hidden]{display:none!important}
+.gbtn{width:100%;justify-content:center;gap:12px}.gbtn svg{width:20px;height:20px}
+.modal .card.tp{max-width:540px;display:flex;flex-direction:column;max-height:88dvh}
+.tbody{overflow:auto;flex:1 1 auto;min-height:150px;max-height:52dvh;padding:2px 12px 8px 2px;border-top:1px solid var(--line);border-bottom:1px solid var(--line);overscroll-behavior:contain}
+.tbody h3:first-child{margin-top:12px}.tbody:focus{outline:none}
+.tprog{height:5px;background:var(--line);border-radius:5px;margin:12px 0 8px;overflow:hidden}.tprog i{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--a),var(--b));transition:width .12s}
+.tnote{font-size:.85rem;color:var(--mut);margin-bottom:12px;min-height:1.2em}
+@media(max-width:640px){.modal .card.tp{max-height:92dvh}.tbody{max-height:56dvh}}
+.sh{margin:0 0 12px;font-size:1.05rem}
+.srow{display:flex;align-items:center;justify-content:space-between;gap:14px;padding:12px 0;border-top:1px solid var(--line)}.srow b{display:block}.srow .mut{font-size:.85rem}
+.sw{position:relative;flex:none;width:54px;height:32px;padding:0;border:0;border-radius:999px;background:var(--line);cursor:pointer;transition:background .2s}
+.sw i{position:absolute;top:4px;left:4px;width:24px;height:24px;border-radius:50%;background:#fff;box-shadow:0 2px 6px #0004;transition:transform .2s}
+.sw[aria-checked=true]{background:linear-gradient(135deg,var(--b),var(--c))}.sw[aria-checked=true] i{transform:translateX(22px)}
 </style>
   </head>
   <body>
@@ -208,14 +214,10 @@ body[data-p=play] #ft{display:none}
       <a class="logo" href="#/">Kwick<i>Quizz</i></a>
       <nav id="nav">
         <a href="#/" data-r=""><svg class="ni" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11l9-8 9 8M6 10v10h12V10"/></svg>Home</a><a href="#/create" data-r="create"><svg class="ni" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>Create</a
-        ><a href="#/join" data-r="join"><svg class="ni" viewBox="0 0 24 24" aria-hidden="true"><path d="M13 4h6v16h-6M3 12h11M10 8l4 4-4 4"/></svg>Join</a><a href="#/mine" data-r="mine"><svg class="ni" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z"/></svg>My rooms</a>
+        ><a href="#/join" data-r="join"><svg class="ni" viewBox="0 0 24 24" aria-hidden="true"><path d="M13 4h6v16h-6M3 12h11M10 8l4 4-4 4"/></svg>Join</a><a href="#/mine" data-r="mine"><svg class="ni" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z"/></svg>My rooms</a><a href="#/settings" data-r="settings"><svg class="ni" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>Settings</a>
       </nav>
-      <button class="ib" id="snd" title="Turn sound on or off"></button
-      ><button class="ib" id="thm" title="Switch light or dark mode"></button
-      ><button class="ib" id="prof"></button>
     </header>
     <main id="v"></main>
-    <footer id="ft"><a href="#/terms">Terms &amp; Conditions</a></footer>
     <div id="toast"></div>
 
     <script>
@@ -234,7 +236,7 @@ body[data-p=play] #ft{display:none}
             : undefined,
         );
         const j = await r.json().catch(() => ({}));
-        if (!r.ok) throw Object.assign(Error(j.error || 'Something went wrong. Please try again.'), { status: r.status });
+        if (!r.ok) throw Object.assign(Error(j.error || 'Something went wrong. Please try again.'), { status: r.status, data: j });
         return j;
       };
       const svg = (d, cls = '') => `<svg class="ic ${cls}" viewBox="0 0 24 24" aria-hidden="true">${d}</svg>`;
@@ -428,33 +430,7 @@ const badge = (name, av) => {
       const chrome = () => {
         document.documentElement.dataset.theme =
           S.theme || (matchMedia('(prefers-color-scheme:light)').matches ? 'light' : 'dark');
-        $('#thm').innerHTML = icon(
-          document.documentElement.dataset.theme === 'dark'
-            ? '<path d="M21 13A9 9 0 1 1 11 3a7 7 0 0 0 10 10z"/>'
-            : '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M5 5l1.5 1.5M17.5 17.5L19 19M5 19l1.5-1.5M17.5 6.5L19 5"/>',
-        );
-        $('#snd').innerHTML = icon(
-          '<path d="M11 5 6 9H3v6h3l5 4z"/>' +
-            (S.mute ? '<path d="m16 9 6 6m0-6-6 6"/>' : '<path d="M16 9a5 5 0 0 1 0 6"/>'),
-        );
-        $('#prof').innerHTML = S.name
-          ? `${badge(S.name, S.avatar)}<span class="who"><b>${esc(S.name)}</b><small>${S.token ? 'Signed in' : 'Guest'}</small></span>`
-          : `${icon('<circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/>')}<span class="who"><b>Sign in</b><small>or play as guest</small></span>`;
-        $('#prof').title = 'Account and profile';
-        $('#prof').classList.toggle('on', document.body.dataset.p === 'account');
       };
-      $('#thm').onclick = () => {
-        S.theme = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark';
-        sv();
-        chrome();
-      };
-      $('#snd').onclick = () => {
-        S.mute = !S.mute;
-        sv();
-        chrome();
-        sfx.click();
-      };
-      $('#prof').onclick = () => (location.hash = '#/account');
       function profile(cb) {
         const m = document.createElement('div');
         m.className = 'modal';
@@ -497,7 +473,7 @@ const badge = (name, av) => {
           chrome();
           sendProfile();
           m.remove();
-          cb ? cb() : document.body.dataset.p === 'account' && route();
+          cb ? cb() : document.body.dataset.p === 'settings' && route();
         };
       }
 
@@ -585,7 +561,7 @@ const badge = (name, av) => {
           });
       };
       function home() {
-        v.innerHTML = `<section class="hero"><h1>Make a quiz.<br><span class="grad">Send the link.</span></h1><p class="mut">Players can answer whenever they have time. Each room keeps its own leaderboard.</p><a class="btn" href="#/create">${svg(IC.plus)} Create a room</a>${joinForm()}${S.token ? '' : '<p class="mut" style="margin:20px 0 0;font-size:.95rem">Playing as a guest. <a href="#/account" style="color:var(--c)">Sign in</a> to keep your progress on every device.</p>'}
+        v.innerHTML = `<section class="hero"><h1>Make a quiz.<br><span class="grad">Send the link.</span></h1><p class="mut">Players can answer whenever they have time. Each room keeps its own leaderboard.</p><a class="btn" href="#/create">${svg(IC.plus)} Create a room</a>${joinForm()}${S.token ? '' : '<p class="mut" style="margin:20px 0 0;font-size:.95rem">Playing as a guest. <a href="#/settings" style="color:var(--c)">Sign in</a> or <a href="#/settings/up" style="color:var(--c)">sign up</a> to keep your progress on every device.</p>'}
   <div class="feat"><div class="card">${svg(IC.clock)}<b>Play anytime</b><span class="mut">No host needed. Retake a quiz as often as you like.</span></div><div class="card">${svg(IC.bolt)}<b>Points and score</b><span class="mut">Quick correct answers earn more points. You also get a percentage score.</span></div><div class="card">${svg(IC.trophy)}<b>Room leaderboard</b><span class="mut">Shows the best attempt of every player.</span></div></div></section>`;
         bindJoin();
       }
@@ -1665,7 +1641,7 @@ Answer: Jupiter | Jupiter planet</pre><div>Put a section title (like "Identifica
         sv();
         chrome();
         expired && toast('You were signed out. Please sign in again.');
-        document.body.dataset.p === 'account' && route();
+        /^(settings|account)$/.test(document.body.dataset.p) && route();
       }
       async function enter(res) {
         S.token = res.token;
@@ -1675,23 +1651,20 @@ Answer: Jupiter | Jupiter planet</pre><div>Put a section title (like "Identifica
         } catch {}
         sendProfile();
         toast('Signed in as ' + (res.user.username ? '@' + res.user.username : res.user.name));
-        location.hash === '#/account' ? route() : (location.hash = '#/account');
+        location.hash === '#/settings' ? route() : (location.hash = '#/settings');
       }
-      const pastCard = () =>
-        `<div class="card"><h3 style="margin-top:0">Past nicknames</h3><p class="mut">Played before under a different nickname? Add it here so those scores join your profile. Up to 6.</p><div class="chips">${
-          S.prev.map(n => `<span class="chip">${esc(n)}<button type="button" data-rm="${esc(n)}" aria-label="Remove ${esc(n)}">×</button></span>`).join('') || '<span class="mut">None yet.</span>'
-        }</div><div class="link" style="margin-top:12px"><input id="pnn" maxlength="20" placeholder="Old nickname"><button class="btn ghost sm" id="pna">Add</button></div></div>`;
-      function bindPast() {
-        const upd = () => ((S.dirty = true), sv(), sendProfile(), route());
-        $$('[data-rm]').forEach(b => (b.onclick = () => ((S.prev = S.prev.filter(x => x !== b.dataset.rm)), upd())));
-        $('#pna').onclick = () => {
-          const n = $('#pnn').value.trim().slice(0, 20);
-          if (!n) return;
-          S.prev = [...new Set([...S.prev, n])].slice(-6);
-          upd();
-        };
-      }
+      const GLOGO = '<svg viewBox="0 0 48 48" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"/><path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z"/><path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z"/><path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"/></svg>';
+      // The Google button is always shown. Once a client ID is configured it becomes Google's own button.
       async function googleBtn(up, g) {
+        $('#gfb').onclick = async () => {
+          if (!(await loadCfg())) return toast('Google sign-in is not set up yet. The site owner needs to add a Google client ID.', 5500);
+          try {
+            await gsi();
+            toast('Google is ready. Tap the button again.');
+          } catch {
+            toast('Could not reach Google. Check your connection.', 4500);
+          }
+        };
         const id = await loadCfg();
         if (!id || g !== gen) return;
         try {
@@ -1700,63 +1673,96 @@ Answer: Jupiter | Jupiter planet</pre><div>Put a section title (like "Identifica
           return;
         }
         if (g !== gen || !$('#gb')) return;
+        const go = (credential, terms) =>
+          api('/auth/google', { credential, terms, name: S.name, avatar: S.avatar, guest: S.pid, aka: S.prev.slice(-6) });
         google.accounts.id.initialize({
           client_id: id,
           callback: async r => {
-            const tc = $('#tc');
-            if (up && tc && !tc.checked) return toast('Accept the Terms and Conditions first', 4000);
             try {
-              await enter(await api('/auth/google', { credential: r.credential, terms: !!(tc && tc.checked), name: S.name, avatar: S.avatar, guest: S.pid, aka: S.prev.slice(-6) }));
+              await enter(await go(r.credential, false));
             } catch (e) {
-              toast(e.message, 6000);
+              if (!(e.data && e.data.needTerms)) return toast(e.message, 6000);
+              // First time with this Google account: show the terms before creating it.
+              if (!(await termsPanel())) return toast('Terms not accepted, so no account was created.', 4500);
+              try {
+                await enter(await go(r.credential, true));
+              } catch (x) {
+                toast(x.message, 6000);
+              }
             }
           },
         });
         google.accounts.id.renderButton($('#gb'), { theme: document.documentElement.dataset.theme === 'light' ? 'outline' : 'filled_black', size: 'large', shape: 'pill', text: up ? 'signup_with' : 'signin_with', width: Math.min(320, $('#gb').clientWidth || 300) });
-        $('#gw').hidden = false;
+        $('#gfb').hidden = true;
       }
-      function account(tab) {
-        const g = gen;
-        if (S.token && S.user) {
-          const u = S.user;
-          v.innerHTML = `<h2>Account</h2><div class="card"><div class="me-card">${badge(S.name || '', S.avatar)}<div><b style="font-size:1.2rem">${esc(S.name || 'Player')}</b><div class="mut">${u.google ? 'Google account' + (u.email ? ' · ' + esc(u.email) : '') : '@' + esc(u.username)}</div><div class="mut" style="font-size:.85rem"><i class="dot"></i>Signed in</div></div></div><div class="row" style="margin-top:16px"><button class="btn" id="eh">Edit nickname and hero</button><button class="btn ghost" id="so2">Sign out</button></div></div><div class="card"><h3 style="margin-top:0">Saved to your account</h3><p class="mut" style="margin:0">Your scores, the rooms you made or joined, and your edit access follow you to any device you sign in on. Changing your nickname or hero updates it on every leaderboard and room you are in.</p></div>${pastCard()}`;
-          $('#eh').onclick = () => profile();
-          $('#so2').onclick = async () => {
-            if (!(await ask('Sign out?', 'This browser will forget your rooms and become a new guest. Your account keeps everything.', 'Sign out'))) return;
-            api('/auth/logout', { token: S.token }).catch(() => {});
-            signedOut(false, true);
-            toast('Signed out');
-            route();
-          };
-          return bindPast();
-        }
-        const up = tab === 'up';
-        v.innerHTML = `<h2>Account</h2><div class="card"><div class="me-card">${S.name ? badge(S.name, S.avatar) : ''}<div><b style="font-size:1.1rem">${esc(S.name || 'Guest')}</b><div class="mut">Playing as a guest</div></div><button class="btn ghost sm" id="eh">${S.name ? 'Edit hero' : 'Choose hero'}</button></div><p class="mut" style="margin:14px 0 0">Everything is saved in this browser. Change your nickname or hero any time and your scores stay with you. Signing in is optional.</p></div>
-<div class="card"><h3 style="margin-top:0">Sign in to keep your progress on any device</h3><div class="seg" data-on="${up ? 'first' : ''}" role="group" aria-label="Sign in or sign up"><button type="button" data-go="" aria-pressed="${!up}">Sign in</button><button type="button" data-go="/up" aria-pressed="${up}">Sign up</button></div>
-<form id="af" novalidate><label class="f">Username<input id="au" maxlength="20" autocomplete="username" autocapitalize="none" spellcheck="false">${up ? '<span class="hint mut">3 to 20 letters, numbers, dots or underscores</span>' : ''}</label><label class="f">Password<input id="ap" type="password" maxlength="100" autocomplete="${up ? 'new-password' : 'current-password'}">${up ? '<span class="hint mut">At least 8 characters</span>' : ''}</label>${up ? `<label class="f">Nickname<input id="an" maxlength="20" value="${esc(S.name || '')}" placeholder="Shown on leaderboards"></label><label class="chk"><input type="checkbox" id="tc"><span>I agree to the <a href="#/terms">Terms and Conditions</a></span></label>` : ''}<div class="err" id="ae" role="alert"></div><button class="btn" id="as" style="width:100%;justify-content:center">${up ? 'Create account' : 'Sign in'}</button></form>
-<div id="gw" hidden><div class="or"><span>or</span></div><div id="gb"></div></div>${S.name ? '<p class="mut" style="margin:14px 0 0;font-size:.9rem">Your scores as a guest will be added to your account.</p>' : ''}</div><div class="card" style="text-align:center"><b>Just want to play?</b><p class="mut" style="margin:6px 0 14px">No account needed. Join a room and go.</p><a class="btn ghost" href="#/join">Continue as guest</a></div>${pastCard()}`;
-        $$('[data-go]').forEach(b => (b.onclick = () => (location.hash = '#/account' + b.dataset.go)));
+      function settings(tab) {
+        const g = gen,
+          dark = document.documentElement.dataset.theme === 'dark';
+        v.innerHTML = `<h2>Settings</h2>
+<div class="card"><h3 class="sh">Character</h3><div class="me-card">${S.name ? badge(S.name, S.avatar) : icon('<circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/>')}<div><b style="font-size:1.15rem">${esc(S.name || 'No nickname yet')}</b><div class="mut">Your nickname and hero, shown on leaderboards</div></div></div><div class="row" style="margin-top:14px"><button class="btn" id="eh">${S.name ? 'Edit character' : 'Create character'}</button></div></div>
+<div class="card"><h3 class="sh">Preferences</h3><div class="srow"><div><b>Sound</b><div class="mut">Effects while you play</div></div><button type="button" class="sw" id="swsnd" role="switch" aria-checked="${!S.mute}" aria-label="Sound"><i></i></button></div><div class="srow"><div><b>Dark mode</b><div class="mut">Switch between dark and light</div></div><button type="button" class="sw" id="swthm" role="switch" aria-checked="${dark}" aria-label="Dark mode"><i></i></button></div></div>
+<div class="card" id="acc"></div>`;
         $('#eh').onclick = () => profile();
-        $('#af').onsubmit = async e => {
-          e.preventDefault();
-          const err = $('#ae'), btn = $('#as');
-          err.textContent = '';
-          if (up && !$('#tc').checked) return (err.textContent = 'Please accept the Terms and Conditions to create an account.');
-          const body = { username: $('#au').value.trim(), password: $('#ap').value, guest: S.pid, aka: S.prev.slice(-6), avatar: S.avatar };
-          if (up) Object.assign(body, { name: $('#an').value.trim() || S.name, terms: true });
-          btn.disabled = true;
-          try {
-            await enter(await api(up ? '/auth/signup' : '/auth/login', body));
-          } catch (x) {
-            err.textContent = x.message;
-            btn.disabled = false;
-          }
+        $('#swsnd').onclick = e => {
+          S.mute = !S.mute;
+          sv();
+          e.currentTarget.setAttribute('aria-checked', !S.mute);
+          sfx.click();
         };
-        bindPast();
-        googleBtn(up, g);
+        $('#swthm').onclick = e => {
+          S.theme = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark';
+          sv();
+          chrome();
+          e.currentTarget.setAttribute('aria-checked', S.theme === 'dark');
+        };
+        const renderAcc = up => {
+          const box = $('#acc');
+          if (S.token && S.user) {
+            const u = S.user;
+            box.innerHTML = `<h3 class="sh">Account</h3><div class="me-card">${icon('<circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/>')}<div><b style="font-size:1.1rem">${u.google ? 'Google account' : '@' + esc(u.username)}</b><div class="mut">${u.google && u.email ? esc(u.email) + ' · ' : ''}<i class="dot"></i>Signed in</div></div></div><p class="mut" style="margin:14px 0">Your scores, the rooms you made or joined, and your edit access follow you to any device you sign in on. Changing your character updates every leaderboard and room you are in.</p><button class="btn ghost" id="so2">Sign out</button>`;
+            $('#so2').onclick = async () => {
+              if (!(await ask('Sign out?', 'This browser will forget your rooms and become a new guest. Your account keeps everything.', 'Sign out'))) return;
+              api('/auth/logout', { token: S.token }).catch(() => {});
+              signedOut(false, true);
+              toast('Signed out');
+            };
+            return;
+          }
+          box.innerHTML = `<h3 class="sh">Account</h3><p class="mut" style="margin:0 0 14px">Optional. Sign in to keep your progress on any device. As a guest, your progress stays in this browser only. On another phone or browser you would start as a new guest.</p><div class="seg" data-on="${up ? 'first' : ''}" role="group" aria-label="Sign in or sign up"><button type="button" data-go="" aria-pressed="${!up}">Sign in</button><button type="button" data-go="up" aria-pressed="${up}">Sign up</button></div>
+<div id="gw"><button type="button" class="btn ghost gbtn" id="gfb">${GLOGO}${up ? 'Sign up with Google' : 'Continue with Google'}</button><div id="gb"></div><div class="or"><span>or use a username</span></div></div>
+<form id="af" novalidate><label class="f">Username<input id="au" maxlength="20" autocomplete="username" autocapitalize="none" spellcheck="false">${up ? '<span class="hint mut">3 to 20 letters, numbers, dots or underscores</span>' : ''}</label><label class="f">Password<input id="ap" type="password" maxlength="100" autocomplete="${up ? 'new-password' : 'current-password'}">${up ? '<span class="hint mut">At least 8 characters</span>' : ''}</label><div class="err" id="ae" role="alert"></div><button class="btn" id="as" style="width:100%;justify-content:center">${up ? 'Continue' : 'Sign in'}</button>${up ? '<p class="mut" style="margin:10px 0 0;font-size:.85rem;text-align:center">Next you will read and accept the Terms and Conditions.</p>' : ''}</form>${S.name ? '<p class="mut" style="margin:14px 0 0;font-size:.9rem;text-align:center">Your scores as a guest will be added to your account.</p>' : ''}`;
+          $$('[data-go]', box).forEach(
+            b =>
+              (b.onclick = () => {
+                history.replaceState(null, '', '#/settings' + (b.dataset.go ? '/' + b.dataset.go : ''));
+                renderAcc(b.dataset.go === 'up');
+              }),
+          );
+          $('#af').onsubmit = async e => {
+            e.preventDefault();
+            const err = $('#ae'), btn = $('#as');
+            err.textContent = '';
+            const body = { username: $('#au').value.trim(), password: $('#ap').value, guest: S.pid, aka: S.prev.slice(-6), avatar: S.avatar };
+            if (up) {
+              if (!/^[A-Za-z0-9_.]{3,20}$/.test(body.username)) return (err.textContent = 'Username must be 3 to 20 characters: letters, numbers, dots or underscores.');
+              if (body.password.length < 8) return (err.textContent = 'Password must be at least 8 characters.');
+              // The terms open in the middle of the screen and must be read to the end before accepting.
+              if (!(await termsPanel())) return (err.textContent = 'You need to accept the Terms and Conditions to create an account.');
+              Object.assign(body, { name: S.name, terms: true });
+            }
+            btn.disabled = true;
+            try {
+              await enter(await api(up ? '/auth/signup' : '/auth/login', body));
+            } catch (x) {
+              err.textContent = x.message;
+              btn.disabled = false;
+            }
+          };
+          googleBtn(up, g);
+        };
+        renderAcc(tab === 'up');
       }
-      function terms() {
-        v.innerHTML = `<div class="card terms"><a href="#/account/up" style="color:var(--c);text-decoration:none">← Back to sign up</a><h2 style="margin-top:12px">Terms and Conditions</h2><p>Last updated December 15, 2026. Please read these before you create an account. Playing as a guest is covered by the same terms.</p>
+      const termsBody = () => `<p>Last updated December 15, 2026. These terms also cover playing as a guest.</p>
 <h3>1. Using KwickQuizz</h3><p>KwickQuizz lets people make quiz rooms and play them. You can use it as a guest or with an account. Use it kindly and lawfully.</p>
 <h3>2. Guests and accounts</h3><p>A guest is identified only by a random code kept in your browser. If you clear your browser data you lose that identity. An account lets you keep your scores and rooms on any device. Creating an account is optional.</p>
 <h3>3. Your account</h3><p>You are responsible for your username and password, and for what happens under your account. Choose a password only you know. Do not share your account or use someone else's. You can sign in with a username and password, or with Google.</p>
@@ -1765,7 +1771,39 @@ Answer: Jupiter | Jupiter planet</pre><div>Put a section title (like "Identifica
 <h3>6. Fair play</h3><p>Do not cheat the leaderboard, attack the service, or try to get into other people's accounts or rooms.</p>
 <h3>7. Deleting things</h3><p>A host can delete their own room at any time, which removes its leaderboard for everyone. To have your account removed, contact the person who runs this site.</p>
 <h3>8. No warranty</h3><p>KwickQuizz is provided as is. It may be unavailable or lose data from time to time, so do not rely on it for anything important.</p>
-<h3>9. Changes</h3><p>These terms may change. If they do, the date above will be updated. Continuing to use KwickQuizz means you accept the new terms.</p></div>`;
+<h3>9. Changes</h3><p>These terms may change. If they do, the date above will be updated. Continuing to use KwickQuizz means you accept the new terms.</p>`;
+      // Shown in the middle of the screen while signing up. The accept button unlocks once the reader reaches the end.
+      function termsPanel() {
+        return new Promise(done => {
+          const m = document.createElement('div'),
+            last = document.activeElement;
+          m.className = 'modal';
+          m.innerHTML = `<div class="card tp" role="dialog" aria-modal="true" aria-labelledby="tt"><h2 id="tt" style="margin:0 0 4px">Terms and Conditions</h2><p class="mut" style="margin:0 0 10px;font-size:.9rem">Read to the end to continue.</p><div class="tbody terms" tabindex="0">${termsBody()}</div><div class="tprog"><i></i></div><div class="tnote" id="tn">Scroll down to the bottom to accept ↓</div><div class="row" style="justify-content:flex-end"><button class="btn ghost" data-a="0">Decline</button><button class="btn" data-a="1" disabled>I accept</button></div></div>`;
+          document.body.appendChild(m);
+          const box = $('.tbody', m), ok = $('[data-a="1"]', m), bar = $('.tprog i', m), note = $('#tn', m);
+          const check = () => {
+            const max = box.scrollHeight - box.clientHeight;
+            bar.style.width = (max <= 0 ? 100 : Math.min(100, (box.scrollTop / max) * 100)) + '%';
+            if (max <= 0 || box.scrollTop >= max - 6) {
+              ok.disabled = false;
+              note.textContent = 'Thanks for reading. You can accept now.';
+            }
+          };
+          box.onscroll = check;
+          setTimeout(check, 60);
+          box.focus();
+          const close = x => {
+            m.remove();
+            last && last.focus && last.focus();
+            done(x);
+          };
+          m.onclick = e => {
+            const b = e.target.closest('button');
+            if (b && !b.disabled) close(b.dataset.a === '1');
+            else if (e.target === m) close(false);
+          };
+          m.onkeydown = e => e.key === 'Escape' && close(false);
+        });
       }
       async function boot() {
         if (S.token) {
@@ -1777,7 +1815,7 @@ Answer: Jupiter | Jupiter planet</pre><div>Put a section title (like "Identifica
           }
         }
         S.dirty && sendProfile();
-        /^#\/(account|mine)/.test(location.hash) && route();
+        /^#\/(settings|account|mine)/.test(location.hash) && route();
       }
 
       function route() {
@@ -1795,12 +1833,11 @@ Answer: Jupiter | Jupiter planet</pre><div>Put a section title (like "Identifica
         v.dataset.id = (a || '').toUpperCase();
         document.body.dataset.p = p || '';
         scrollTo(0, 0);
-        $('#prof').classList.toggle('on', p === 'account');
         $$('#nav a').forEach(x =>
-          x.classList.toggle('on', x.dataset.r === (p || '') || (p === 'r' && x.dataset.r === 'mine')),
+          x.classList.toggle('on', x.dataset.r === (p || '') || (p === 'r' && x.dataset.r === 'mine') || (p === 'account' && x.dataset.r === 'settings')),
         );
         (
-          ({ '': home, create: () => create(), edit: () => create(v.dataset.id), join, mine, account: () => account(a), terms })[p] ||
+          ({ '': home, create: () => create(), edit: () => create(v.dataset.id), join, mine, settings: () => settings(a), account: () => settings(a) })[p] ||
           (p === 'r'
             ? () => room(v.dataset.id)
             : p === 'play'

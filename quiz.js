@@ -190,7 +190,7 @@ async function auth(method, path, b, db) {
         return fail(401, 'Google sign-in failed. Please try again.');
       let id = await db.kvGet('G:' + t.sub), u = id && (await db.kvGet('U:' + id));
       if (!u) {
-        if (b.terms !== true) return [400, { error: 'New here? Open Sign up and accept the Terms and Conditions first.', needTerms: true }];
+        if (b.terms !== true) return [400, { error: 'Please accept the Terms and Conditions to create your account.', needTerms: true }];
         id = rand(12);
         u = { id, username: '', google: true, email: str(t.email, 80), name: str(b.name || t.given_name || t.name, 20) || 'Player',
           avatar: str(b.avatar, 24), created: Date.now(), terms: Date.now() };

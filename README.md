@@ -75,7 +75,7 @@ A correct answer earns 500 points plus a speed bonus of up to 500. The leaderboa
 
 Playing as a guest needs nothing. A random code in the browser identifies the player, and progress is saved in that browser. Changing the nickname or hero keeps the same player, and every leaderboard and room shows the new name.
 
-Players can also sign up with a username and password, or with Google. An account keeps scores, joined rooms and host access on any device. Guest scores are added to the account when a guest signs in. Sign-up requires accepting the Terms and Conditions (`#/terms` in `public/index.html`).
+Players can also sign up with a username and password, or with Google. An account keeps scores, joined rooms and host access on any device. Guest scores are added to the account when a guest signs in. Sign-up opens the Terms and Conditions in a panel that must be read to the end before accepting (`termsBody()` in `public/index.html`). Everything else lives under Settings.
 
 ### Turning on Google sign-in
 
